@@ -108,7 +108,7 @@
               </td>
 
               <td class="p-4">
-                <div v-if="['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05'].includes(product.template_type || '')" class="mb-1 text-xs font-mono">
+                <div v-if="['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05', 'erro_06'].includes(product.template_type || '')" class="mb-1 text-xs font-mono">
                   <span class="text-slate-400">Factory P/N:</span>
                   <span v-if="product.internal_factory_part_numbers && product.internal_factory_part_numbers.length > 0" class="font-semibold text-indigo-700">
                     {{ product.internal_factory_part_numbers[0].internal_factory_part_number }}
@@ -125,7 +125,7 @@
                   <div><span class="text-slate-400">Prefix:</span> <span class="font-bold text-emerald-600">{{ product.pkg_prefix || 'MC220TW1' }}</span></div>
                   <div class="text-[11px] text-slate-500 truncate max-w-[180px]" :title="product.product_desc">{{ product.product_desc }}</div>
                 </div>
-                <div v-else-if="product.template_type === 'erro_04'" class="text-xs font-mono space-y-0.5">
+                <div v-else-if="['erro_04', 'erro_06'].includes(product.template_type)" class="text-xs font-mono space-y-0.5">
                   <div><span class="text-slate-400">Carton ID:</span> <span class="font-bold text-rose-600">{{ product.carton_id_prefix || '-' }}...</span></div>
                   <div><span class="text-slate-400">Mã nguồn:</span> <span class="text-slate-700 font-semibold">{{ product.factory_item_code || '-' }}</span></div>
                   <div><span class="text-slate-400">P/N:</span> <span class="text-slate-700 font-semibold">{{ product.mfr_pn || '-' }}</span></div>
@@ -163,7 +163,7 @@
                     product.template_type === 'detailed' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 
                     'bg-indigo-100 text-indigo-800 border border-indigo-200'
                   ]">
-                    {{ product.template_type === 'erro_05' ? 'Erro 05' : (product.template_type === 'erro_04' ? 'Erro 04' : (product.template_type === 'erro_03' ? 'Erro 03' : (product.template_type === 'erro_02' ? 'Erro 02' : (product.template_type === 'erro_01' ? 'Erro 01' : (product.template_type || 'standard'))))) }}
+                    {{ product.template_type === 'erro_06' ? 'Erro 06' : product.template_type === 'erro_05' ? 'Erro 05' : (product.template_type === 'erro_04' ? 'Erro 04' : (product.template_type === 'erro_03' ? 'Erro 03' : (product.template_type === 'erro_02' ? 'Erro 02' : (product.template_type === 'erro_01' ? 'Erro 01' : (product.template_type || 'standard'))))) }}
                   </span>
                   <div class="text-[11px] text-slate-400 font-mono truncate max-w-[140px]" :title="product.template_path">
                     {{ product.template_path || 'Mặc định' }}
@@ -265,6 +265,7 @@ const templateLabels: Record<string, string> = {
   erro_03: 'Erro 03 (Luxshare)',
   erro_04: 'Erro 04 (CAT5E/6A)',
   erro_05: 'Erro 05 (Dây nhảy)',
+  erro_06: 'Erro 06 (PD027504 Rev A)',
 };
 
 const getTemplateLabel = (type: string) => templateLabels[type] || type;

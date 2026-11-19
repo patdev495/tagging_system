@@ -20,6 +20,21 @@ def _lot_number_for(allocated_at: datetime) -> str:
     return allocated_at.strftime("%Y%m%d")
 
 
+def _get_product_for_weigh_pack(db: Session, product_id: int) -> models.Product | None:
+    return (
+        db.query(models.Product).filter(models.Product.id == product_id)
+        .with_hint(models.Product, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .with_for_update().first()
+    )
+
+
+def _validate_erro_06_print_inputs(product: models.Product, po_number: str | None) -> None:
+    if product.min_weight is None or product.max_weight is None or not 0 <= product.min_weight <= product.max_weight:
+        raise HTTPException(status_code=400, detail="Cần cấu hình khoảng dung sai cân hợp lệ cho mã hàng Erro 06 trong Admin.")
+    if not (po_number or "").strip():
+        raise HTTPException(status_code=400, detail="PO Number is required for Erro 06 cartons.")
+
+
 def _plan_admin_erro_carton_sn(
     db: Session, product: models.Product, sequence: int, allocated_at: datetime
 ):
@@ -61,6 +76,10 @@ def _plan_admin_erro_carton_sn(
             date_code=date_code,
             pkg_prefix=prefix,
         ), date_code
+    if product.template_type == "erro_06":
+        from src.features.carton.erro_06_sn_allocator import plan_erro_06_carton_sn
+        plan = plan_erro_06_carton_sn(db, product, allocated_at, sequence=sequence, lock=True)
+        return plan, plan.date_code
     plan = plan_next_erro_01_carton_sn(
         db,
         product,
@@ -72,7 +91,7 @@ def _plan_admin_erro_carton_sn(
 
 
 def create_admin_erro_carton(carton_in: schemas.AdminCartonCreate, admin_username: str, db: Session):
-    product = db.query(models.Product).filter(models.Product.id == carton_in.product_id).with_for_update().first()
+    product = _get_product_for_weigh_pack(db, carton_in.product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
     if not product.customer or product.customer.code != "ERRO":
@@ -85,11 +104,13 @@ def create_admin_erro_carton(carton_in: schemas.AdminCartonCreate, admin_usernam
         raise HTTPException(status_code=400, detail=f"Weight {carton_in.weight}kg is above maximum tolerance {product.max_weight}kg.")
     if product.template_type == "erro_04" and not (carton_in.po_number and carton_in.po_number.strip()):
         raise HTTPException(status_code=400, detail="PO Number is required for Erro 04 cartons.")
+    if product.template_type == "erro_06":
+        _validate_erro_06_print_inputs(product, carton_in.po_number)
 
     allocated_at = datetime.now()
     plan, date_code = _plan_admin_erro_carton_sn(db, product, carton_in.sequence, allocated_at)
     duplicate_filters = [models.Carton.carton_sn == plan.carton_sn, models.Carton.is_reprint == 0]
-    if product.template_type == "erro_01":
+    if product.template_type in {"erro_01", "erro_06"}:
         duplicate_filters.append(models.Carton.product_id == product.id)
     existing = db.query(models.Carton).filter(*duplicate_filters).first()
     if existing:
@@ -99,6 +120,7 @@ def create_admin_erro_carton(carton_in: schemas.AdminCartonCreate, admin_usernam
             product_id=product.id, carton_sn=plan.carton_sn, packed_by=admin_username,
             status="FAILED", job_order=carton_in.job_order, carton_origin=carton_in.carton_origin,
             station_id="ADMIN", weight=carton_in.weight, po_number=carton_in.po_number,
+            created_at=allocated_at,
             lot_number=_lot_number_for(allocated_at),
             date_code=date_code, admin_creation_reason=carton_in.reason.strip(), is_reprint=0,
         )
@@ -331,7 +353,7 @@ def rescan_carton(rescan_in: schemas.CartonRescan, db: Session):
         raise HTTPException(status_code=500, detail=f"Internal Server Error: {e!s}")
 
 def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
-    product = db.query(models.Product).filter(models.Product.id == weigh_in.product_id).with_for_update().first()
+    product = _get_product_for_weigh_pack(db, weigh_in.product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
@@ -389,6 +411,11 @@ def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
         from src.features.carton.erro_05_sn_allocator import plan_next_erro_05_carton_sn
         plan = plan_next_erro_05_carton_sn(db, product, printed_at=allocated_at, lock=True)
         date_code = plan.date_code
+    elif product.template_type == "erro_06":
+        from src.features.carton.erro_06_sn_allocator import plan_erro_06_carton_sn
+        _validate_erro_06_print_inputs(product, weigh_in.po_number)
+        plan = plan_erro_06_carton_sn(db, product, allocated_at, lock=True)
+        date_code = plan.date_code
     elif product.template_type == "erro_01":
         plan = plan_next_erro_01_carton_sn(
             db,
@@ -422,6 +449,7 @@ def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
             carton_origin=weigh_in.carton_origin,
             station_id=weigh_in.station_id,
             weight=weigh_in.weight,
+            created_at=allocated_at,
             po_number=weigh_in.po_number,
             lot_number=_lot_number_for(allocated_at),
             date_code=date_code,

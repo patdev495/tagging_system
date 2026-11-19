@@ -76,9 +76,9 @@ def export_cartons(
     )
 
 @router.get("/search", response_model=schemas.CartonDetail)
-def search_carton(carton_sn: str, db: Session = Depends(get_db)):
+def search_carton(carton_sn: str, product_id: int | None = None, db: Session = Depends(get_db)):
     """Tìm kiếm thùng theo Carton Serial Number"""
-    return service.search_carton_by_sn(carton_sn, db)
+    return service.search_carton_by_sn(carton_sn, db, product_id=product_id)
 
 @router.get("/search/item", response_model=schemas.CartonDetail)
 def search_by_item(item_sn: str, db: Session = Depends(get_db)):

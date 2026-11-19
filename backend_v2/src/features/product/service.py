@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
@@ -307,7 +308,7 @@ def update_product(db: Session, product_id: int, product: schemas.ProductUpdate)
                     source_drawing_code="LEGACY",
                 ))
 
-    if db_product.template_type == "erro_04":
+    if db_product.template_type in {"erro_04", "erro_06"}:
         try:
             schemas.ProductCreate.model_validate({
                 "customer_id": db_product.customer_id,
@@ -390,6 +391,16 @@ def get_next_sn(product_id: int, db: Session, yymm: str | None = None):
     if product.template_type == "erro_04":
         from src.features.carton.erro_04_sn_allocator import plan_next_erro_04_carton_sn
         plan = plan_next_erro_04_carton_sn(db, product)
+        return {
+            "next_seq": plan.sequence,
+            "next_sn": plan.carton_sn,
+            "carton_id_prefix": plan.carton_id_prefix,
+            "date_code": plan.date_code,
+        }
+
+    if product.template_type == "erro_06":
+        from src.features.carton.erro_06_sn_allocator import plan_erro_06_carton_sn
+        plan = plan_erro_06_carton_sn(db, product, datetime.now())
         return {
             "next_seq": plan.sequence,
             "next_sn": plan.carton_sn,

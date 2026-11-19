@@ -82,25 +82,27 @@ class ProductBase(BaseModel):
                 raise ValueError(f"Erro 03 Product requires: {', '.join(missing)}")
             return self
 
-        if self.template_type != "erro_04":
+        if self.template_type not in {"erro_04", "erro_06"}:
             return self
 
         required = {
             "upc": self.upc,
             "mfr_pn": self.mfr_pn,
             "product_desc": self.product_desc,
-            "factory_item_code": self.factory_item_code,
             "revision": self.revision,
         }
+        if self.template_type == "erro_04":
+            required["factory_item_code"] = self.factory_item_code
+        template_name = self.template_type.replace("_", " ").title()
         missing = [name for name, value in required.items() if not (value or "").strip()]
         if missing:
-            raise ValueError(f"Erro 04 Product requires: {', '.join(missing)}")
+            raise ValueError(f"{template_name} Product requires: {', '.join(missing)}")
 
         prefix = (self.carton_id_prefix or "").strip().upper()
         if prefix not in {"H", "K"}:
-            raise ValueError("Erro 04 Product requires carton_id_prefix H or K")
+            raise ValueError(f"{template_name} Product requires carton_id_prefix H or K")
         if self.packing_mode != "weight_scale":
-            raise ValueError("Erro 04 Product requires weight_scale packing_mode")
+            raise ValueError(f"{template_name} Product requires weight_scale packing_mode")
         return self
 
 

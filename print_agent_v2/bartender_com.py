@@ -13,6 +13,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from typing import List, Dict, Optional, Tuple, Any
 
+from erro_06_label import apply_erro_06_label_data
+
 logger = logging.getLogger("BarTenderCOM")
 
 # Try to import Windows-specific COM libraries safely
@@ -385,13 +387,15 @@ class BarTenderCOMApp:
                 if not bt_format:
                     return {"success": False, "message": f"Could not open template path: {template_path}"}
 
-                # Feed values to the template's Named Substrings
-                for key, val in substrings.items():
-                    try:
-                        bt_format.SetNamedSubStringValue(key, val)
-                    except Exception as e:
-                        # Some templates might not have all keys, skip silently or log weakly
-                        logger.debug(f"Failed to set template key '{key}': {e}")
+                if os.path.basename(template_path.replace("\\", "/")).lower() == "erro_06.btw":
+                    apply_erro_06_label_data(bt_format, substrings)
+                else:
+                    # Some legacy templates omit some named data sources.
+                    for key, val in substrings.items():
+                        try:
+                            bt_format.SetNamedSubStringValue(key, val)
+                        except Exception as e:
+                            logger.debug(f"Failed to set template key '{key}': {e}")
 
                 # Check if it's a PDF export or a physical print job
                 is_pdf_export = not mapped_printer or mapped_printer.upper() == "PDF" or "PDF" in mapped_printer.upper()
@@ -431,6 +435,8 @@ class BarTenderCOMApp:
                 doc.printer_name = printer_name_override
             
             # Use unified TemplateResolver
+            if os.path.basename(doc.template_path.replace("\\", "/")).lower() == "erro_06.btw":
+                fallback_path = None
             doc.template_path = TemplateResolver.resolve(
                 path=doc.template_path,
                 fallback_path=fallback_path,

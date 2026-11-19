@@ -1,5 +1,6 @@
 import logging
 import os
+from xml.etree import ElementTree
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -25,6 +26,8 @@ def reprint_requires_admin(carton_id: int, db: Session) -> bool:
     return customer_code != "UI"
 
 def generate_btxml(carton: models.Carton, product: models.Product, items: list[str], template_path: str, printer_name: str | None = None) -> str:
+    if product.template_type == "erro_06" and os.path.basename(template_path.replace("\\", "/")).lower() != "erro_06.btw":
+        template_path = os.path.join(utils.TemplateResolver.DEFAULT_TEMPLATES_DIR, "erro_06.btw")
     # Use the unified domain object to build the document applying all validation and schema rules
     doc = BTXMLDocument.from_carton_data(
         carton=carton,
@@ -110,8 +113,20 @@ def reprint_carton(carton_id: int, printer_name: str | None = None, template_pat
     # Priority logic inside resolve_template_path: DB -> Client -> Default
     db_path = getattr(product, 'template_path', None)
     path_to_use = utils.resolve_template_path(primary_path=db_path, fallback_path=template_path)
-    btxml_content = generate_btxml(new_carton, product, item_sns, path_to_use, printer_name)
-    new_carton.btxml = None  # type: ignore
+    if product.template_type == "erro_06" and original.btxml:
+        snapshot = ElementTree.fromstring(original.btxml)
+        if printer_name:
+            setup = snapshot.find(".//PrintSetup")
+            if setup is not None:
+                printer = setup.find("Printer")
+                if printer is None:
+                    printer = ElementTree.SubElement(setup, "Printer")
+                printer.text = printer_name
+        btxml_content = ElementTree.tostring(snapshot, encoding="unicode", xml_declaration=True)
+        new_carton.btxml = btxml_content
+    else:
+        btxml_content = generate_btxml(new_carton, product, item_sns, path_to_use, printer_name)
+        new_carton.btxml = None
     
     db.commit()
     db.refresh(new_carton)

@@ -178,6 +178,7 @@
     "agent_offline_title": "Print Agent chưa chạy",
     "scale_disconnected_title": "Mất kết nối cân điện tử",
     "tolerance_title": "Cảnh báo dung sai trọng lượng",
+    "erro_06_weight_limits": "Dung sai cân Erro 06 chưa được cấu hình trong Admin",
     "disconnected_message": "Cân điện tử chưa được kết nối.",
     "unstable_message": "Cân đang dao động, vui lòng chờ ổn định.",
     "underweight_message": "Trọng lượng nhẹ hơn khoảng cho phép.",

@@ -42,7 +42,7 @@ export default {
     return api.delete(`/products/${id}`);
   },
   getNextSN(productId: number, yymm?: string) {
-    return api.get<{ next_seq: number; next_sn: string; prefix: string; yymm?: string }>(`/products/${productId}/next-sn`, {
+    return api.get<{ next_seq: number; next_sn: string; prefix: string; yymm?: string; date_code?: string }>(`/products/${productId}/next-sn`, {
       params: { yymm: yymm || undefined }
     });
   },

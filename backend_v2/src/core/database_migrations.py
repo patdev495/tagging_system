@@ -228,10 +228,36 @@ def seed_erro_data(db):
                 if updated:
                     db.add(prod)
 
+        _seed_erro_06_products(db, erro_customer.id)
         db.commit()
     except Exception as e:
         db.rollback()
         logger.warning(f"Seed Erro data notice: {e}")
+
+
+def _seed_erro_06_products(db, customer_id):
+    from src.core.models import Product
+
+    rows = (
+        ("0001H", 1000, "K", "852582006785", "NYS5998", "B"),
+        ("0002H", 190, "H", "840268969493", "NYS5996", "A"),
+        ("0003H", 50, "H", "840268969493", "NYS5996", "B"),
+        ("0005H", 20, "K", "852582006785", "NYS5998", "B"),
+    )
+    existing = {name for (name,) in db.query(Product.item_name).filter_by(
+        customer_id=customer_id, template_type="erro_06",
+    )}
+    for suffix, qty, prefix, upc, supplier_pn, rev in rows:
+        sku = f"2M21-00508-{suffix}"
+        if sku in existing:
+            continue
+        cable, diameter = ("CAT6A", "4.7MM") if prefix == "H" else ("CAT5E", "4.0MM")
+        db.add(Product(
+            customer_id=customer_id, item_name=sku, packed_qty=qty, carton_id_prefix=prefix,
+            upc=upc, mfr_pn=supplier_pn, revision=rev, packing_mode="weight_scale",
+            template_type="erro_06", template_path=r"D:\PAT\Templates\erro_06.btw",
+            product_desc=f"ASSY, BAND WRAPPED, {cable} ETHERNET CABLE {diameter} OD, 91CM, WHITE, RUBBER BAND",
+        ))
 
 
 def seed_erro_factory_part_number_mappings(db):

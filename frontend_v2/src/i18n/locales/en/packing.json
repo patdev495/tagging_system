@@ -178,6 +178,7 @@
     "agent_offline_title": "Print Agent is not running",
     "scale_disconnected_title": "Scale disconnected",
     "tolerance_title": "Weight tolerance error",
+    "erro_06_weight_limits": "Set Erro 06 weight tolerance in Admin",
     "disconnected_message": "The electronic scale is disconnected.",
     "unstable_message": "Scale is unstable. Please wait.",
     "underweight_message": "Weight is below the permitted range.",

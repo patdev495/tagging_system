@@ -132,6 +132,7 @@
             <label class="text-xs font-bold text-slate-700 uppercase">{{ t('products.template_type_label') }}</label>
             <select v-model="formData.template_type" @change="onTemplateTypeChange" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none bg-white font-medium text-sm">
               <optgroup v-if="isErroProduct" label="Khách Hàng Erro">
+                <option value="erro_06">Erro 06 (PD027504 Rev A · erro_06.btw)</option>
                 <option value="erro_05">Erro 05 (Pegatron NN9 PD016906 — erro_05.btw)</option>
                 <option value="erro_04">Erro 04 (eero PD027032 — erro_04.btw)</option>
                 <option value="erro_03">Erro 03 (Luxshare NME PD024364 — erro_03.btw)</option>
@@ -180,6 +181,7 @@
                     <option value="PD024364">PD024364 (erro_03)</option>
                     <option value="PD027032">PD027032 (erro_04)</option>
                     <option value="PD016906">PD016906 (erro_05)</option>
+                    <option value="PD027504 REV A">PD027504 Rev A (erro_06)</option>
                     <option value="LEGACY">LEGACY</option>
                   </select>
                   <button type="button" @click="addMapping" :disabled="!newPartNumber.trim() || isAddingMapping" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shrink-0">
@@ -282,12 +284,12 @@ const newPartNumber = ref('');
 const newDrawingCode = ref('PD014736');
 
 const erroTemplateName = computed(() => {
-  const map: Record<string, string> = { erro_01: 'erro_01.btw', erro_02: 'erro_02.btw', erro_03: 'erro_03.btw', erro_04: 'erro_04.btw', erro_05: 'erro_05.btw' };
+  const map: Record<string, string> = { erro_01: 'erro_01.btw', erro_02: 'erro_02.btw', erro_03: 'erro_03.btw', erro_04: 'erro_04.btw', erro_05: 'erro_05.btw', erro_06: 'erro_06.btw' };
   return map[formData.value.template_type] || 'erro_01.btw';
 });
 
 const defaultDrawingForTemplate = (tmpl?: string) => {
-  const map: Record<string, string> = { erro_01: 'PD014736', erro_02: 'PD027504', erro_03: 'PD024364', erro_04: 'PD027032', erro_05: 'PD016906' };
+  const map: Record<string, string> = { erro_01: 'PD014736', erro_02: 'PD027504', erro_03: 'PD024364', erro_04: 'PD027032', erro_05: 'PD016906', erro_06: 'PD027504 REV A' };
   return map[tmpl || ''] || 'LEGACY';
 };
 

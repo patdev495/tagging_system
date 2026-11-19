@@ -41,7 +41,9 @@ export function useAgentHealth(options: UseAgentHealthOptions) {
             ? 'erro_02.btw'
             : (product.template_type === 'erro_01' ? 'erro_01.btw' : 'carton_base.btw'))));
     const fullPath = product.template_path || canonicalFallback;
-    const filename = fullPath.split(/[\\/]/).pop() || canonicalFallback;
+    const filename = product.template_type === 'erro_06'
+      ? 'erro_06.btw'
+      : (fullPath.split(/[\\/]/).pop() || canonicalFallback);
     templateFilename.value = filename;
 
     try {

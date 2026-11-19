@@ -95,6 +95,7 @@ const templateBadgeName = computed(() => {
     erro_03: 'Erro 03 (Luxshare)',
     erro_04: 'Erro 04 (CAT5E/6A)',
     erro_05: 'Erro 05 (Dây nhảy)',
+    erro_06: 'Erro 06 (PD027504 Rev A)',
   };
   return map[templateType.value] || templateType.value || 'Standard';
 });
@@ -105,11 +106,11 @@ const templateBadgeName = computed(() => {
 // - erro_04: Bắt buộc
 // - erro_05: Tùy chọn (in vào trường Batch)
 const showPO = computed(() => {
-  return ['erro_01', 'erro_04', 'erro_05'].includes(templateType.value);
+  return ['erro_01', 'erro_04', 'erro_05', 'erro_06'].includes(templateType.value);
 });
 
 const isPORequired = computed(() => {
-  return ['erro_01', 'erro_04'].includes(templateType.value);
+  return ['erro_01', 'erro_04', 'erro_06'].includes(templateType.value);
 });
 
 const poLabel = computed(() => {

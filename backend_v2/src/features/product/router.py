@@ -8,6 +8,7 @@ from src.features.auth.dependencies import require_admin
 from src.features.history.schemas import CartonDetail
 
 from . import schemas, service
+from .erro_06_catalog import SHARED_FACTORY_PART_NUMBER
 
 router = APIRouter(tags=["Products"])
 
@@ -28,6 +29,8 @@ def get_all_products(
 @router.get("/products/resolve-internal-factory-part-number", response_model=schemas.Product)
 def resolve_internal_factory_part_number(value: str, db: Session = Depends(get_db)):
     """Resolve an Erro Product from the Factory P/N entered at a packing station."""
+    if service.normalize_internal_factory_part_number(value) == SHARED_FACTORY_PART_NUMBER:
+        raise HTTPException(status_code=409, detail="Factory P/N này có hai mã hàng. Quét công lệnh để lấy mã hàng khách WADL01.")
     product = service.resolve_erro_product_by_internal_factory_part_number(value, db)
     if not product:
         raise HTTPException(status_code=404, detail="Factory P/N chưa được cấu hình cho khách hàng Erro.")

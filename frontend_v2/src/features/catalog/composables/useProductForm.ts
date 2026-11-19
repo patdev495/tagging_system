@@ -9,7 +9,7 @@ export interface ProductFormData {
   packed_qty: number;
   start_part: string;
   middle_part: string;
-  template_type: 'standard' | 'detailed' | 'erro_01' | 'erro_02' | 'erro_03' | 'erro_04' | 'erro_05';
+  template_type: 'standard' | 'detailed' | 'erro_01' | 'erro_02' | 'erro_03' | 'erro_04' | 'erro_05' | 'erro_06';
   template_path: string;
   allow_partial: number;
   customer_id: number | null;
@@ -40,6 +40,7 @@ export interface UseProductFormProps {
 
 export function getCanonicalTemplateName(templateType?: string): string {
   switch (templateType) {
+    case 'erro_06': return 'erro_06.btw';
     case 'erro_05': return 'erro_05.btw';
     case 'erro_04': return 'erro_04.btw';
     case 'erro_03': return 'erro_03.btw';
@@ -160,11 +161,17 @@ export function useProductForm(
     const currentProps = 'value' in props ? props.value : props;
     const cust = currentProps.customers.find(c => c.id === formData.value.customer_id);
     const code = (cust?.code || '').toUpperCase();
-    return code === 'ERRO' || ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05'].includes(formData.value.template_type);
+    return code === 'ERRO' || ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05', 'erro_06'].includes(formData.value.template_type);
   });
 
   const onTemplateTypeChange = () => {
-    if (formData.value.template_type === 'erro_05') {
+    if (formData.value.template_type === 'erro_06') {
+      formData.value.template_path = 'erro_06.btw';
+      formData.value.packing_mode = 'weight_scale';
+      formData.value.min_weight = null;
+      formData.value.max_weight = null;
+      formData.value.target_weight = null;
+    } else if (formData.value.template_type === 'erro_05') {
       formData.value.template_path = 'erro_05.btw';
       formData.value.packing_mode = 'weight_scale';
       formData.value.pkg_prefix = formData.value.pkg_prefix || 'MC220TW1';
@@ -229,8 +236,8 @@ export function useProductForm(
           customer_id: p.customer_id,
           packing_mode: p.packing_mode || 'item_scan',
           target_weight: p.target_weight ?? null,
-          min_weight: p.min_weight ?? 12.300,
-          max_weight: p.max_weight ?? 12.700,
+          min_weight: p.min_weight ?? (p.template_type === 'erro_06' ? null : 12.300),
+          max_weight: p.max_weight ?? (p.template_type === 'erro_06' ? null : 12.700),
           weight_unit: p.weight_unit || 'kg',
           mfr_pn: p.mfr_pn || 'NYS5998',
           pkg_prefix: p.pkg_prefix || 'VHK0010237',
@@ -283,7 +290,7 @@ export function useProductForm(
 
   const setPackingMode = (mode: 'item_scan' | 'weight_scale') => {
     formData.value.packing_mode = mode;
-    const isErro = ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05'].includes(formData.value.template_type);
+    const isErro = ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05', 'erro_06'].includes(formData.value.template_type);
     if (mode === 'weight_scale' && !isErro) {
       formData.value.template_type = 'erro_01';
       formData.value.template_path = 'erro_01.btw';

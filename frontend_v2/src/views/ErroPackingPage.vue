@@ -152,6 +152,7 @@
               :po="activePO"
               :lot="activeLot"
               :now="previewTime"
+              :erro06-date-code="erro06DateCode"
               @validation-change="labelPreviewErrors = $event"
             />
           </div>
@@ -261,6 +262,7 @@ const {
 // 2. S/N Sequence Composable (Strict Monotonic - ADR 0005)
 const {
   currentSNPreview,
+  erro06DateCode,
   fetchNextSN,
   advanceSequence,
 } = useErroSerialNumber(selectedProduct);

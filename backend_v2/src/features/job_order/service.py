@@ -236,9 +236,25 @@ def resolve_erro_job_order(db: Session, job_order: str) -> schemas.ErroJobOrderR
     customer_ref = str(erp_data.get("customer_ref") or "").strip()
     total_qty = int(erp_data.get("quantity") or 0)
 
-    # 2. Resolve Erro product by internal factory part number
+    # 2. Resolve known Erro 06 pairs before the existing Factory P/N lookup.
+    from src.features.product.erro_06_catalog import FACTORY_PART_NUMBERS_BY_SKU, SHARED_FACTORY_PART_NUMBER
     from src.features.product.service import resolve_erro_product_by_internal_factory_part_number
-    product = resolve_erro_product_by_internal_factory_part_number(factory_part_number, db)
+
+    sku = customer_ref.upper()
+    factory_pn = factory_part_number.upper()
+    allowed_parts = FACTORY_PART_NUMBERS_BY_SKU.get(sku, set())
+    if factory_pn in allowed_parts:
+        product = db.query(models.Product).join(models.Customer).filter(
+            models.Customer.code == "ERRO",
+            models.Product.template_type == "erro_06",
+            models.Product.item_name == sku,
+        ).one_or_none()
+    elif factory_pn == SHARED_FACTORY_PART_NUMBER:
+        raise HTTPException(status_code=409, detail=f"Factory P/N '{factory_part_number}' cần mã hàng khách WADL01 là 2M21-00508-0002H hoặc 2M21-00508-0003H.")
+    else:
+        product = resolve_erro_product_by_internal_factory_part_number(factory_part_number, db)
+        if allowed_parts and product and (product.template_type != "erro_06" or product.item_name != sku):
+            raise HTTPException(status_code=409, detail=f"Factory P/N '{factory_part_number}' không khớp mã hàng '{customer_ref}' của Erro 06.")
     if not product:
         item_hint = f" (Item: {customer_ref})" if customer_ref else ""
         raise HTTPException(

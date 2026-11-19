@@ -10,6 +10,7 @@ export interface UseTemplateViewerOptions {
 
 export function getProductTemplateFilename(product: Product | null): string {
   if (!product) return 'carton_base.btw';
+  if (product.template_type === 'erro_06') return 'erro_06.btw';
   const canonicalFallback = product.template_type === 'erro_05'
     ? 'erro_05.btw'
     : (product.template_type === 'erro_04'

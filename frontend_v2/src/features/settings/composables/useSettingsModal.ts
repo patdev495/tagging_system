@@ -20,6 +20,13 @@ export interface CanonicalTemplate {
 
 export const CANONICAL_TEMPLATES: CanonicalTemplate[] = [
   {
+    filename: 'erro_06.btw',
+    customer: 'ERRO',
+    type: 'erro_06',
+    name: 'Erro 06 (PD027504 Rev A)',
+    desc: 'Tem dọc 77 × 102 mm. Bộ đếm riêng theo mã hàng, reset đầu năm.'
+  },
+  {
     filename: 'erro_05.btw',
     customer: 'ERRO',
     type: 'erro_05',

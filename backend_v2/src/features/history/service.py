@@ -21,16 +21,18 @@ def build_carton_query(
     job_order: str | None = None,
     po_number: str | None = None,
 ):
-    # Subquery to count the total print attempts for each unique carton_sn
+    # A Carton SN can occur under multiple Products.
     count_sub = db.query(
         models.Carton.carton_sn.label("carton_sn"),
+        models.Carton.product_id.label("product_id"),
         func.count(models.Carton.id).label("print_count")
-    ).group_by(models.Carton.carton_sn).subquery()
+    ).group_by(models.Carton.carton_sn, models.Carton.product_id).subquery()
 
     # Keep every print attempt so Admin History preserves the original Carton
     # alongside all Reprints for the same Carton SN.
     base_query = db.query(models.Carton, count_sub.c.print_count).outerjoin(
-        count_sub, models.Carton.carton_sn == count_sub.c.carton_sn
+        count_sub, (models.Carton.carton_sn == count_sub.c.carton_sn)
+        & models.Carton.product_id.is_not_distinct_from(count_sub.c.product_id)
     ).options(joinedload(models.Carton.product).joinedload(models.Product.customer))
 
     if customer_id:
@@ -204,11 +206,21 @@ def get_carton_detail(db: Session, carton_id: int):
     
     return carton
 
-def search_carton_by_sn(carton_sn: str, db: Session):
-    carton = db.query(models.Carton).filter(
+def search_carton_by_sn(carton_sn: str, db: Session, product_id: int | None = None):
+    query = db.query(models.Carton).filter(
         models.Carton.carton_sn == carton_sn,
         models.Carton.is_reprint == 0,
-    ).order_by(models.Carton.id.desc()).first()
+    )
+    if product_id is not None:
+        query = query.filter(models.Carton.product_id == product_id)
+    else:
+        products = (
+            query.with_entities(models.Carton.product_id, models.Product.template_type)
+            .outerjoin(models.Product, models.Carton.product_id == models.Product.id).distinct().all()
+        )
+        if len(products) > 1 and any(template == "erro_06" for _, template in products):
+            raise HTTPException(status_code=409, detail="Carton ID trùng giữa nhiều mã hàng. Chọn mã hàng trong Lịch sử Carton.")
+    carton = query.order_by(models.Carton.id.desc()).first()
     if not carton:
         raise HTTPException(status_code=404, detail="Carton not found")
     
@@ -367,19 +379,21 @@ def get_job_order_statistics(db: Session, job_order: str):
         func.max(models.Carton.id).label("max_id")
     ).filter(
         models.Carton.job_order == job_order
-    ).group_by(models.Carton.carton_sn).subquery()
+    ).group_by(models.Carton.carton_sn, models.Carton.product_id).subquery()
 
     count_sub = db.query(
         models.Carton.carton_sn.label("carton_sn"),
+        models.Carton.product_id.label("product_id"),
         func.count(models.Carton.id).label("print_count")
     ).filter(
         models.Carton.job_order == job_order
-    ).group_by(models.Carton.carton_sn).subquery()
+    ).group_by(models.Carton.carton_sn, models.Carton.product_id).subquery()
 
     results = db.query(models.Carton, count_sub.c.print_count).join(
         max_id_sub, models.Carton.id == max_id_sub.c.max_id
     ).outerjoin(
-        count_sub, models.Carton.carton_sn == count_sub.c.carton_sn
+        count_sub, (models.Carton.carton_sn == count_sub.c.carton_sn)
+        & models.Carton.product_id.is_not_distinct_from(count_sub.c.product_id)
     ).options(joinedload(models.Carton.product)).all()
 
     items = []

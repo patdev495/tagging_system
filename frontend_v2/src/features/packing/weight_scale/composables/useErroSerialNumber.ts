@@ -12,15 +12,21 @@ export function useErroSerialNumber(selectedProduct: Ref<Product | null>) {
   const autoSequence = ref<number>(1);
   const currentYYMM = ref<string>('');
   const nextCartonSN = ref<string>('');
+  const previewProductId = ref<number>();
+  const previewDateCode = ref('');
+  const erro06DateCode = computed(() => selectedProduct.value?.id === previewProductId.value ? previewDateCode.value : '');
 
   const fetchNextSN = async () => {
-    if (!selectedProduct.value) return;
+    const productId = selectedProduct.value?.id;
+    if (productId === undefined) return;
     try {
-      const res = await catalogApi.getNextSN(selectedProduct.value.id);
-      if (res?.data) {
+      const res = await catalogApi.getNextSN(productId);
+      if (res?.data && selectedProduct.value?.id === productId) {
         autoSequence.value = res.data.next_seq || 1;
         currentYYMM.value = res.data.yymm || '';
         nextCartonSN.value = res.data.next_sn || '';
+        previewProductId.value = productId;
+        previewDateCode.value = res.data.date_code || '';
       }
     } catch (err) {
       console.warn('Could not fetch next S/N sequence:', err);
@@ -29,6 +35,9 @@ export function useErroSerialNumber(selectedProduct: Ref<Product | null>) {
 
   const currentSNPreview = computed<string>(() => {
     if (!selectedProduct.value) return '-';
+    if (selectedProduct.value.template_type === 'erro_06') {
+      return previewProductId.value === selectedProduct.value.id ? nextCartonSN.value || '-' : '-';
+    }
     if ((selectedProduct.value.template_type === 'erro_04' || selectedProduct.value.template_type === 'erro_05') && nextCartonSN.value) {
       return nextCartonSN.value;
     }
@@ -73,6 +82,7 @@ export function useErroSerialNumber(selectedProduct: Ref<Product | null>) {
   const advanceSequence = () => {
     autoSequence.value += 1;
     nextCartonSN.value = '';
+    previewDateCode.value = '';
   };
 
   return {
@@ -80,6 +90,7 @@ export function useErroSerialNumber(selectedProduct: Ref<Product | null>) {
     autoSequence,
     currentYYMM,
     nextCartonSN,
+    erro06DateCode,
     currentSNPreview,
     fetchNextSN,
     advanceSequence,

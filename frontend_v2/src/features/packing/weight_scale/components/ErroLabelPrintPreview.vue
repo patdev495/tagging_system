@@ -29,7 +29,7 @@
       </div>
     </div>
 
-    <div v-else-if="product?.template_type === 'erro_04'" class="p-3.5 space-y-2 text-xs overflow-y-auto">
+    <div v-else-if="product?.template_type === 'erro_04' || product?.template_type === 'erro_06'" class="p-3.5 space-y-2 text-xs overflow-y-auto">
       <div class="grid grid-cols-2 gap-2">
         <PreviewField label="UPC" :value="product.upc" />
         <PreviewField label="SKU" :value="product.item_name" />
@@ -74,6 +74,7 @@ const props = defineProps<{
   po: string;
   lot: string;
   now: Date;
+  erro06DateCode?: string;
 }>();
 
 const emit = defineEmits<{
@@ -113,6 +114,7 @@ const ssccCheckDigit = computed(() => {
 });
 
 const dateYYMMDD = computed(() => {
+  if (props.product?.template_type === 'erro_06') return props.erro06DateCode || '';
   const year = String(props.now.getFullYear()).slice(-2);
   const month = String(props.now.getMonth() + 1).padStart(2, '0');
   const day = String(props.now.getDate()).padStart(2, '0');
@@ -139,8 +141,14 @@ const errors = computed(() => {
     need(product.product_desc, 'Product Name'); need(product.mfr_pn, 'P/N'); need(product.asin, 'ASIN'); need(product.upc, 'Unit UPC');
   } else if (product.template_type === 'erro_03') {
     need(product.customer_project, 'Customer Project'); need(product.production_stage, 'Production Stage'); need(product.luxshare_part_number, 'Luxshare Part No.'); need(product.product_desc, 'Part Description');
-  } else if (product.template_type === 'erro_04') {
+  } else if (product.template_type === 'erro_04' || product.template_type === 'erro_06') {
     need(product.upc, 'UPC'); need(props.po, 'PO Number'); need(product.revision, 'Revision'); need(product.product_desc, 'SKU Description');
+    if (product.template_type === 'erro_06') {
+      need(product.mfr_pn, 'Supplier P/N');
+      if (product.min_weight == null || product.max_weight == null || product.min_weight > product.max_weight) {
+        missing.push(t('erro.erro_06_weight_limits'));
+      }
+    }
   } else if (product.template_type === 'erro_05') {
     need(product.item_name, 'Item'); need(product.product_desc, 'Description');
   }

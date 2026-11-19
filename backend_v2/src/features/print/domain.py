@@ -190,7 +190,7 @@ class BTXMLDocument:
             substrings["ProjectStage"] = project_stage_text
             substrings["QR_Content"] = qr_code_content
             substrings["QRCode_Content"] = qr_code_content
-        elif template_type == "erro_04":
+        elif template_type in {"erro_04", "erro_06"}:
             carton_sn = carton.carton_sn or ""
             created_at = getattr(carton, "created_at", None) or datetime.datetime.now()
             substrings["UPC"] = getattr(product, "upc", "") or ""
@@ -198,7 +198,9 @@ class BTXMLDocument:
             substrings["CartonID"] = carton_sn
             substrings["SupplierPN"] = getattr(product, "mfr_pn", "") or ""
             substrings["PO"] = getattr(carton, "po_number", "") or ""
-            substrings["Date"] = created_at.strftime("%y%m%d")
+            substrings["Date"] = (
+                carton.date_code if template_type == "erro_06" and carton.date_code else created_at.strftime("%y%m%d")
+            )
             substrings["Qty"] = str(product.packed_qty or actual_qty or "")
             substrings["Rev"] = getattr(product, "revision", "") or ""
             substrings["SKUDescription"] = getattr(product, "product_desc", "") or ""
@@ -244,7 +246,8 @@ class BTXMLDocument:
             template_type = "base"
 
         base_dir = _get_template_base_dir()
-        template_file = os.path.join(base_dir, "templates", f"{template_type}.xml")
+        xml_type = "erro_04" if template_type == "erro_06" else template_type
+        template_file = os.path.join(base_dir, "templates", f"{xml_type}.xml")
 
         # Fallback to base.xml if specific template file does not exist
         if not os.path.exists(template_file):
@@ -311,6 +314,11 @@ class BTXMLDocument:
                 sn_value = self.substrings.get(f"SN_{i+1}", " ")
                 sn_tags.append(f'            <NamedSubString Name="SN_{i+1}"><Value>{sn_value}</Value></NamedSubString>')
             data_dict["sn_grid_tags"] = "\n".join(sn_tags)
+
+        if template_type == "erro_06":
+            from xml.sax.saxutils import escape
+            data_dict = {key: escape(value or "") for key, value in data_dict.items() if key != "printer_tag"}
+            data_dict["printer_tag"] = f"<Printer>{escape(self.printer_name)}</Printer>" if self.printer_name else ""
 
         # Format and strip
         return xml_template.format(**data_dict).strip()
