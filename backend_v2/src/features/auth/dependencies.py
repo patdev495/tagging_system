@@ -3,6 +3,7 @@ from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
 from src.core import models
+from src.core.config import settings
 from src.core.database import get_db
 
 from .security import decode_access_token
@@ -51,5 +52,21 @@ def require_admin(current_user: models.User = Depends(get_current_user)) -> mode
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Quyền truy cập bị từ chối: Thao tác này chỉ dành cho Quản trị viên (Admin)",
+        )
+    return current_user
+
+
+def has_remote_qa_access(user: models.User) -> bool:
+    """Allow only the QA account designated for the public site."""
+    return bool(settings.REMOTE_QA_USERNAME) and (
+        user.username == settings.REMOTE_QA_USERNAME and user.role.lower() == "qa"
+    )
+
+
+def require_remote_qa(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if not has_remote_qa_access(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản không được cấp quyền truy cập từ xa",
         )
     return current_user

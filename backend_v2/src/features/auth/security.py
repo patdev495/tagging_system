@@ -7,7 +7,7 @@ import time
 
 from src.core.config import settings
 
-SECRET_KEY = getattr(settings, "SECRET_KEY", "ny_tagging_system_super_secret_key_2026_production")
+SECRET_KEY = settings.SECRET_KEY.get_secret_value()
 
 def hash_password(password: str) -> str:
     """Hashes a password using PBKDF2-HMAC-SHA256 with a random salt."""

@@ -1,11 +1,18 @@
 import os
+import secrets
 import sys
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     API_PORT: int = 8000
+    SECRET_KEY: SecretStr = Field(
+        default_factory=lambda: SecretStr(secrets.token_urlsafe(32)),
+        min_length=32,
+    )
+    REMOTE_QA_USERNAME: str = ""
     DB_SERVER: str = ""
     DB_NAME: str = ""
     DB_USER: str = ""
