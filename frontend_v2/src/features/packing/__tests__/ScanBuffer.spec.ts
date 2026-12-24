@@ -22,7 +22,7 @@ describe('ScanBuffer.vue', () => {
       global: { plugins: [i18n] },
     });
 
-    const input = wrapper.find('input');
+    const input = wrapper.get('textarea');
     expect(input.attributes('disabled')).toBeUndefined();
     expect(wrapper.text()).toContain('SẴN SÀNG QUÉT MÃ');
     expect(wrapper.find('button').exists()).toBe(false);
@@ -34,9 +34,45 @@ describe('ScanBuffer.vue', () => {
       global: { plugins: [i18n] },
     });
 
-    const input = wrapper.find('input');
+    const input = wrapper.get('textarea');
     await input.trigger('keydown.enter');
     expect(wrapper.emitted('scan')).toHaveLength(1);
+  });
+
+  it.each(['\n', '\r\n'])('keeps TXT serials on separate lines when pasted with %j', async (lineBreak) => {
+    const wrapper = mount(ScanBuffer, {
+      props: defaultProps,
+      global: { plugins: [i18n] },
+    });
+
+    try {
+      const input = wrapper.get('[spellcheck="false"]');
+      await input.setValue(`AS001${lineBreak}AS002`);
+      expect(wrapper.emitted('update:scanBuffer')).toEqual([['AS001\nAS002']]);
+      expect(wrapper.emitted('scan')).toBeUndefined();
+      await wrapper.setProps({ scanBuffer: 'AS001\nAS002' });
+      expect(input.attributes('rows')).toBe('2');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('lets Shift+Enter start a new line without submitting serials', () => {
+    const wrapper = mount(ScanBuffer, {
+      props: { ...defaultProps, scanBuffer: 'AS001' },
+      global: { plugins: [i18n] },
+    });
+
+    try {
+      const input = wrapper.get('textarea');
+      const newline = new KeyboardEvent('keydown', {
+        key: 'Enter', shiftKey: true, bubbles: true, cancelable: true,
+      });
+      expect(input.element.dispatchEvent(newline)).toBe(true);
+      expect(wrapper.emitted('scan')).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('disables input and shows next carton button when awaitingNext is true', () => {
@@ -45,7 +81,7 @@ describe('ScanBuffer.vue', () => {
       global: { plugins: [i18n] },
     });
 
-    const input = wrapper.find('input');
+    const input = wrapper.get('textarea');
     expect(input.attributes('disabled')).toBeDefined();
     expect(input.attributes('placeholder')).toContain('ĐÃ ĐÓNG THÙNG');
     expect(wrapper.text()).toContain('TẠM KHÓA — CHỜ ĐỔI THÙNG');

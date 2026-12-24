@@ -13,26 +13,27 @@
       </div>
 
       <div class="text-slate-400 text-[11px] font-mono">
-        <span v-if="!disabled && jobOrder">{{ awaitingNext ? t('packing.shortcut_space_next') : t('packing.shortcut_enter_scan_space_next') }}</span>
+        <span v-if="!disabled && jobOrder">{{ awaitingNext ? t('packing.shortcut_space_next') : t('packing.shortcut_item_sn_entry') }}</span>
       </div>
     </div>
 
     <!-- Main Scanner Input Bar -->
     <div class="flex gap-2 items-stretch">
       <div class="relative flex-1 min-w-0">
-        <input 
-          type="text"
+        <textarea
+          :rows="visibleScanRows"
           :value="scanBuffer"
           @input="handleInput"
-          @keydown.enter.prevent="!isInputDisabled && $emit('scan')"
+          @keydown.enter="handleEnter"
           @keydown.space="handleSpace"
+          :aria-label="t('packing.scan_item_placeholder')"
           :placeholder="disabled ? placeholder : (awaitingNext ? t('packing.scan_prompt_awaiting_next') : (!jobOrder ? t('packing.scan_prompt_job') : t('packing.scan_item_placeholder')))"
           ref="scanInput"
           :disabled="isInputDisabled"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
-          class="w-full h-12 md:h-14 px-4 bg-white border-2 rounded-xl text-slate-900 text-base md:text-lg font-barcode-mono font-bold text-center transition-all outline-none shadow-xs"
+          class="block w-full resize-none overflow-y-auto px-10 py-3 md:py-3.5 bg-white border-2 rounded-xl text-slate-900 text-base leading-5 md:text-lg md:leading-6 font-barcode-mono font-bold text-center transition-all outline-none shadow-xs"
           :class="[
             isInputDisabled 
               ? (awaitingNext 
@@ -45,9 +46,9 @@
                       : 'border-slate-300 hover:border-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 focus:bg-white')),
             hasErrors ? 'animate-shake' : ''
           ]"
-        />
+        ></textarea>
         <!-- Barcode icon overlay inside input -->
-        <div class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+        <div class="absolute left-3.5 top-3 md:top-3.5 pointer-events-none text-slate-400">
           <i class="fas fa-barcode text-lg"></i>
         </div>
       </div>
@@ -182,12 +183,13 @@ const emit = defineEmits<{
   (e: 'clear-overflow'): void;
 }>();
 
-const scanInput = ref<HTMLInputElement | null>(null);
+const scanInput = ref<HTMLTextAreaElement | null>(null);
 const flashState = ref<'pass' | 'fail' | ''>('');
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 let focusLockTimer: ReturnType<typeof setInterval> | null = null;
 
 const isInputDisabled = computed(() => props.disabled || props.awaitingNext);
+const visibleScanRows = computed(() => Math.min(props.scanBuffer.split('\n').length, 5));
 const hasErrors = computed(() => (props.invalidScans?.length > 0) || (props.overflowScans?.length > 0));
 
 const triggerFlash = (state: 'pass' | 'fail') => {
@@ -212,7 +214,13 @@ watch(() => props.scannedCount, (newCount, oldCount) => {
   }
 });
 
-const handleInput = (e: Event) => emit('update:scanBuffer', (e.target as HTMLInputElement).value);
+const handleInput = (e: Event) => emit('update:scanBuffer', (e.target as HTMLTextAreaElement).value);
+
+const handleEnter = (event: KeyboardEvent) => {
+  if (event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  if (!isInputDisabled.value) emit('scan');
+};
 
 const handleSpace = (e: KeyboardEvent) => {
   if (props.awaitingNext) {

@@ -4,11 +4,14 @@ import { createI18n } from 'vue-i18n';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useJobOrderWorkflow } from './useJobOrderWorkflow';
+import packingApi from '../api';
 import jobOrderApi from '../../job_order/api';
+import type { Product } from '../../../types/api';
 
 vi.mock('../api', () => ({
   default: {
     getLastCarton: vi.fn(),
+    getItemSNConflicts: vi.fn(),
   },
 }));
 
@@ -154,5 +157,74 @@ describe('useJobOrderWorkflow', () => {
     } as any);
 
     expect(workflow.snPattern.value).toBe('AS');
+  });
+
+  it.each([
+    {
+      scenario: 'adds separate serials and skips blank lines',
+      pasted: 'AS001\r\n\r\nAS002',
+      scanned: ['AS001', 'AS002'],
+      invalid: [],
+      overflow: [],
+    },
+    {
+      scenario: 'rejects a duplicate serial',
+      pasted: 'AS001\nAS001',
+      scanned: ['AS001'],
+      invalid: ['AS001'],
+      overflow: [],
+    },
+    {
+      scenario: 'rejects a serial with the wrong prefix',
+      pasted: 'AS001\nZZ002',
+      scanned: ['AS001'],
+      invalid: ['ZZ002'],
+      overflow: [],
+    },
+    {
+      scenario: 'keeps extra serials out of a full carton',
+      pasted: 'AS001\nAS002\nAS003',
+      scanned: ['AS001', 'AS002'],
+      invalid: [],
+      overflow: ['AS003'],
+    },
+  ])('submitting a pasted list $scenario', async ({ pasted, scanned, invalid, overflow }) => {
+    const currentProduct = ref<Product>({
+      id: 1, customer_id: 1, item_name: 'UI Cable', packed_qty: 2,
+      allow_partial: 0, template_type: 'standard',
+    });
+    const workflowRef = shallowRef<ReturnType<typeof useJobOrderWorkflow> | null>(null);
+    vi.mocked(packingApi.getItemSNConflicts, { partial: true }).mockResolvedValue({
+      data: { item_sn: 'AS001', conflicts: [] },
+    });
+
+    const wrapper = mount(defineComponent({
+      setup() {
+        workflowRef.value = useJobOrderWorkflow({
+          system: { showNotification: vi.fn() },
+          currentProduct,
+          focusScan: vi.fn(),
+          checkTemplateExists: vi.fn(),
+          startPolling: vi.fn(),
+          stopPolling: vi.fn(),
+          playScanAlert: vi.fn(),
+        });
+        return {};
+      },
+      template: '<div />',
+    }), { global: { plugins: [i18n] } });
+
+    try {
+      const workflow = workflowRef.value!;
+      workflow.jobOrder.value = 'JO-TEST';
+      workflow.scanBuffer.value = pasted;
+      await workflow.handleScan();
+
+      expect(workflow.scannedItems.value).toEqual(scanned);
+      expect(workflow.invalidScans.value.map(({ sn }) => sn)).toEqual(invalid);
+      expect(workflow.overflowScans.value.map(({ sn }) => sn)).toEqual(overflow);
+    } finally {
+      wrapper.unmount();
+    }
   });
 });
