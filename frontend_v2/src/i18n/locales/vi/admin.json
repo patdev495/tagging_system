@@ -204,6 +204,8 @@
     "packed_qty_label": "Số Lượng / Thùng (Packed QTY) *",
     "template_label": "Mẫu Tem BarTender (.btw) *",
     "sec_packing_mode": "2. Chế Độ Đóng Gói & Cấu Hình Cân Dung Sai",
+    "sec_item_scan_settings": "2. Cấu Hình Quét Từng Sản Phẩm Con",
+    "sec_weight_scale_settings": "2. Cấu Hình Cân Trọng Lượng",
     "packing_mode_label": "Chế Độ Đóng Gói (Packing Mode) *",
     "min_weight": "Trọng Lượng Min (kg) *",
     "target_weight": "Trọng Lượng Chuẩn (kg) *",

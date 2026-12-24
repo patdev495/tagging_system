@@ -2,7 +2,7 @@ import datetime
 from typing import cast as typing_cast
 
 from fastapi import HTTPException
-from sqlalchemy import Date, case, cast, func
+from sqlalchemy import Date, case, cast, func, or_
 from sqlalchemy.orm import Session, joinedload, defer
 
 from src.core import models
@@ -20,6 +20,7 @@ def build_carton_query(
     customer_id: int | None = None,
     job_order: str | None = None,
     po_number: str | None = None,
+    order_search: str | None = None,
 ):
     # A Carton SN can occur under multiple Products.
     count_sub = db.query(
@@ -66,6 +67,13 @@ def build_carton_query(
     if po_number:
         base_query = base_query.filter(models.Carton.po_number.like(f"%{po_number}%"))
 
+    order_term = (order_search or "").strip()
+    if order_term:
+        base_query = base_query.filter(or_(
+            models.Carton.job_order.contains(order_term, autoescape=True),
+            models.Carton.po_number.contains(order_term, autoescape=True),
+        ))
+
     return base_query
 
 def get_cartons(
@@ -80,6 +88,7 @@ def get_cartons(
     customer_id: int | None = None,
     job_order: str | None = None,
     po_number: str | None = None,
+    order_search: str | None = None,
 ):
     base_query = build_carton_query(
         db=db,
@@ -91,6 +100,7 @@ def get_cartons(
         customer_id=customer_id,
         job_order=job_order,
         po_number=po_number,
+        order_search=order_search,
     )
         
     total = base_query.count()
@@ -153,6 +163,7 @@ def export_cartons_to_excel(
     customer_id: int | None = None,
     job_order: str | None = None,
     po_number: str | None = None,
+    order_search: str | None = None,
 ) -> bytes:
     from .excel_export import generate_carton_excel
 
@@ -166,6 +177,7 @@ def export_cartons_to_excel(
         customer_id=customer_id,
         job_order=job_order,
         po_number=po_number,
+        order_search=order_search,
     ).filter(
         models.Carton.is_reprint == 0
     ).options(defer(models.Carton.btxml))

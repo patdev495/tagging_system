@@ -194,7 +194,7 @@ const confirmDelete = async (customer: Customer) => {
       system.showNotification(t('customers.delete_success'), 'success');
       await fetchCustomers();
     } catch (err: any) {
-      const msg = err.response?.data?.detail || 'Could not delete this customer (possibly due to related data)';
+      const msg = err.response?.data?.error || err.response?.data?.detail || 'Could not delete this customer (possibly due to related data)';
       system.showNotification(msg, 'error');
     }
   }

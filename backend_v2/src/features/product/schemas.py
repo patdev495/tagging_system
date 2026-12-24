@@ -101,8 +101,6 @@ class ProductBase(BaseModel):
         prefix = (self.carton_id_prefix or "").strip().upper()
         if prefix not in {"H", "K"}:
             raise ValueError(f"{template_name} Product requires carton_id_prefix H or K")
-        if self.packing_mode != "weight_scale":
-            raise ValueError(f"{template_name} Product requires weight_scale packing_mode")
         return self
 
 

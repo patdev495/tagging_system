@@ -67,9 +67,9 @@
         <div class="space-y-4 pt-2">
           <div class="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-bold text-sm">
             <i class="fas fa-sliders text-indigo-600"></i>
-            <span>{{ t('products.sec_packing_mode') }}</span>
+            <span>{{ packingSettingsTitle }}</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div v-if="!fixedPackingMode" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div @click="setPackingMode('item_scan')" :class="['p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3', formData.packing_mode === 'item_scan' ? 'border-indigo-600 bg-indigo-50/50 shadow-xs' : 'border-slate-200 hover:border-slate-300 bg-white']">
               <div :class="['w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold', formData.packing_mode === 'item_scan' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600']"><i class="fas fa-barcode"></i></div>
               <div>
@@ -86,7 +86,7 @@
             </div>
           </div>
           <!-- Item Scan extras -->
-          <div v-if="formData.packing_mode === 'item_scan'" class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+          <div v-if="packingMode === 'item_scan'" class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="space-y-1">
                 <label class="text-xs font-bold text-slate-700 uppercase">{{ t('products.upc_label') }}</label>
@@ -101,7 +101,7 @@
             </div>
           </div>
           <!-- Weight Scale tolerance -->
-          <div v-if="formData.packing_mode === 'weight_scale'" class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
+          <div v-else class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold uppercase text-emerald-900 flex items-center gap-1.5">
                 <i class="fas fa-shield-halved text-emerald-600"></i>
@@ -201,7 +201,7 @@
           <!-- Template-specific fields (Erro 01-05, Standard/UI) -->
           <ProductErroFields
             :templateType="formData.template_type"
-            :packingMode="formData.packing_mode"
+            :packingMode="packingMode"
             :formData="formData"
             @update:formData="formData = $event"
           />
@@ -252,11 +252,19 @@ const { t } = useI18n();
 const {
   formData,
   isErroProduct,
+  fixedPackingMode,
+  packingMode,
   setPackingMode,
   onCustomerChange,
   onTemplateTypeChange,
   handleSubmit,
 } = useProductForm(props, (_event, data) => emit('submit', data));
+
+const packingSettingsTitle = computed(() => {
+  if (fixedPackingMode.value === 'item_scan') return t('products.sec_item_scan_settings');
+  if (fixedPackingMode.value === 'weight_scale') return t('products.sec_weight_scale_settings');
+  return t('products.sec_packing_mode');
+});
 
 const existingUiTemplates = computed(() => {
   const uiIds = new Set(props.customers.filter(customer => customer.code?.toUpperCase() === 'UI').map(customer => customer.id));

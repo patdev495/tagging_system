@@ -23,6 +23,8 @@ Dùng một file `erro_06.btw` theo PD027504 Rev A cho bốn mã hàng `0001H`, 
 
 ## Đưa vào trạm
 
+Trong BarTender, gắn các **Named Data Sources** `UPC`, `SKU`, `CartonID`, `SupplierPN`, `PO`, `Date`, `QTY`, `Rev` và `SKUDescription`. Với trường có cả mã vạch và dòng chữ, gắn cùng nguồn dữ liệu vào cả hai đối tượng. Đặt các tiền tố hiển thị như `UPC:` và `Carton ID:` riêng trên tem để barcode chỉ chứa giá trị. Print Agent dùng `SetNamedSubStringValue` và trả lỗi nếu tên nguồn bắt buộc còn thiếu.
+
 1. Cập nhật backend, frontend và Print Agent cùng đợt. Cài Print Agent đã hỗ trợ Erro 06 trước khi đặt file tem vào thư mục trạm. Đặt `templates/erro/erro_06.btw` vào `localTemplateDir` của trạm, mặc định `D:\PAT\Templates`. Với luồng in tập trung qua COM Windows, đặt cùng file tại thư mục mẫu máy in trung tâm.
 2. Trong Admin, chọn bốn Product có mẫu Erro 06, nhập cân mục tiêu và giới hạn min/max theo kg. API đóng cân và Admin Carton chặn cấp số nếu thiếu PO hoặc khoảng cân hợp lệ.
 3. Quét công lệnh của từng mã hàng và đối chiếu Product, PO, Qty và preview. In thử và quét đủ bảy mã vạch với đúng máy in và giấy 77 × 102 mm tại trạm. Bản raster 203 dpi từ PDF chưa đọc ổn định, nên cần kiểm tra trực tiếp nếu trạm dùng máy 203 dpi.

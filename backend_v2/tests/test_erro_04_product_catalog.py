@@ -128,9 +128,11 @@ def test_product_api_creates_and_rejects_invalid_erro_04_metadata():
         login = client.post("/auth/login", json={"username": "admin", "password": "admin123"})
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
         payload = _erro_04_payload(customer_id=customer.id)
+        del payload["packing_mode"]
 
         created = client.post("/api/v1/products", json=payload, headers=headers)
         assert created.status_code == 200
+        assert created.json()["packing_mode"] == "weight_scale"
         assert created.json()["carton_id_prefix"] == "H"
         assert created.json()["factory_item_code"] == "115-00020"
 

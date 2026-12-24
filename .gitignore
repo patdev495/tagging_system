@@ -50,3 +50,9 @@ pdf_output/
 *.zip
 *.db
 templates/
+!/templates/
+/templates/*
+!/templates/erro/
+/templates/erro/*
+!/templates/erro/erro_06.btw
+print_jobs/

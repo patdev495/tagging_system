@@ -60,7 +60,7 @@ class Product(Base):
     carton_id_prefix: Mapped[str | None] = mapped_column(String(1), nullable=True)  # Erro 04 Carton ID prefix: H (CAT6A) or K (CAT5E)
 
     customer: Mapped[Optional["Customer"]] = relationship("Customer", back_populates="products")
-    cartons: Mapped[list["Carton"]] = relationship("Carton", back_populates="product")
+    cartons: Mapped[list["Carton"]] = relationship("Carton", back_populates="product", passive_deletes="all")
     internal_factory_part_numbers: Mapped[list["ProductInternalFactoryPartNumber"]] = relationship(
         "ProductInternalFactoryPartNumber",
         back_populates="product",

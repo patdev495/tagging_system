@@ -53,7 +53,7 @@ class CartonBase(BaseModel):
 
 class CartonListItem(CartonBase):
     id: int
-    product_id: int
+    product_id: int | None
     product: ProductInfo | None = None
     
     class Config:

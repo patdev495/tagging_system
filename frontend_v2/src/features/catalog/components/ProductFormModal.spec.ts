@@ -15,6 +15,31 @@ vi.mock('../../print/api', () => ({
 describe('ProductFormModal', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
+  it('derives packing settings and the submitted mode when switching between UI and Erro', async () => {
+    const ui: Customer = { id: 1, code: 'UI', name: 'UI', is_active: true };
+    const erro: Customer = { id: 2, code: 'ERRO', name: 'Erro', is_active: true };
+    const wrapper = mount(ProductFormModal, {
+      props: { show: true, isEdit: false, isSubmitting: false, customers: [ui, erro] },
+    });
+
+    const customer = wrapper.find('select');
+    expect(wrapper.find('.fa-weight-scale').exists()).toBe(false);
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
+    expect(wrapper.find('input[step="0.001"]').exists()).toBe(false);
+
+    await customer.setValue(String(erro.id));
+    expect(wrapper.find('.fa-weight-scale').exists()).toBe(false);
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+    expect(wrapper.findAll('input[step="0.001"]')).toHaveLength(2);
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ customer_id: erro.id, packing_mode: 'weight_scale' });
+
+    await customer.setValue(String(ui.id));
+    expect(wrapper.find('.fa-weight-scale').exists()).toBe(false);
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
+    expect(wrapper.find('option[value="erro_01"]').exists()).toBe(false);
+  });
+
   it('lets an admin edit Customer Project and Production Stage for an Erro 03 Product', async () => {
     const erro: Customer = { id: 1, code: 'ERRO', name: 'Erro', is_active: true };
     const product: Product = {
@@ -24,7 +49,7 @@ describe('ProductFormModal', () => {
       packed_qty: 190,
       template_type: 'erro_03',
       allow_partial: 0,
-      packing_mode: 'weight_scale',
+      packing_mode: 'item_scan',
       luxshare_part_number: 'LLERJ014-NC-R',
       customer_project: 'Andy Town/ Firefly',
       production_stage: 'MP',
@@ -37,6 +62,7 @@ describe('ProductFormModal', () => {
     expect(wrapper.text()).toContain('Customer Project *');
     expect(wrapper.text()).toContain('Production Stage *');
     expect(wrapper.text()).toContain('Mã Liệu Luxshare *');
+    expect(wrapper.findAll('input[step="0.001"]')).toHaveLength(2);
     expect((wrapper.find('input[placeholder="LLERJ014-NC-R"]').element as HTMLInputElement).value)
       .toBe('LLERJ014-NC-R');
     expect((wrapper.find('input[placeholder="Andy Town/ Firefly"]').element as HTMLInputElement).value)
@@ -48,6 +74,8 @@ describe('ProductFormModal', () => {
     const templateType = wrapper.findAll('select').find(select => select.find('option[value="erro_02"]').exists());
     await templateType?.setValue('erro_02');
     expect(wrapper.text()).toContain('File tem tương ứng: erro_02.btw');
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ packing_mode: 'weight_scale' });
   });
 
   it('lists UI templates used by products and saves only the selected local filename', async () => {
@@ -71,6 +99,6 @@ describe('ProductFormModal', () => {
     expect((select.element as HTMLSelectElement).value).toBe('new_label.btw');
 
     await wrapper.find('form').trigger('submit');
-    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ template_path: 'new_label.btw' });
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ packing_mode: 'item_scan', template_path: 'new_label.btw' });
   });
 });

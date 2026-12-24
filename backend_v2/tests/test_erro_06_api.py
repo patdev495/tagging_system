@@ -79,11 +79,11 @@ def test_each_product_has_its_own_annual_sequence_and_shared_label(client):
     assert first["carton_sn"] == other["carton_sn"] == "K6BK0001"
     assert fields(first) == {
         "UPC": "852582006785", "SKU": "2M21-00508-0001H", "CartonID": "K6BK0001",
-        "SupplierPN": "NYS5998", "PO": "4502704870", "Date": "261119", "Qty": "1000",
+        "SupplierPN": "NYS5998", "PO": "4502704870", "Date": "261119", "QTY": "1000",
         "Rev": "B", "SKUDescription": "CAT5E CABLE",
     }
     assert fields(other)["SKU"] == "2M21-00508-0005H"
-    assert fields(other)["Qty"] == "20"
+    assert fields(other)["QTY"] == "20"
     assert "erro_06.btw</Format>" in first["btxml"] and "erro_06.btw</Format>" in other["btxml"]
 
     PrintClock.current = datetime(2026, 11, 20, 10)
@@ -155,7 +155,7 @@ def test_admin_and_history_disambiguate_same_carton_id_by_product(client):
     assert created.status_code == 200, created.text
     other = created.json()
     assert other["carton_sn"] == original["carton_sn"] == "K6BK0001"
-    assert fields(other)["Qty"] == "20"
+    assert fields(other)["QTY"] == "20"
 
     PrintClock.current = datetime(2026, 11, 20, 10)
     assert client.post("/api/v1/cartons/admin-create", json=payload, headers=auth).status_code == 409

@@ -204,6 +204,8 @@
     "packed_qty_label": "Quantity / Carton (Packed QTY) *",
     "template_label": "BarTender Template (.btw) *",
     "sec_packing_mode": "2. Packing Mode & Tolerance Configuration",
+    "sec_item_scan_settings": "2. Item Scan Settings",
+    "sec_weight_scale_settings": "2. Weight Scale Settings",
     "packing_mode_label": "Packing Mode *",
     "min_weight": "Minimum Weight (kg) *",
     "target_weight": "Target Weight (kg) *",

@@ -10,7 +10,7 @@
             <NamedSubString Name="SupplierPN"><Value>{supplier_pn}</Value></NamedSubString>
             <NamedSubString Name="PO"><Value>{po}</Value></NamedSubString>
             <NamedSubString Name="Date"><Value>{date}</Value></NamedSubString>
-            <NamedSubString Name="Qty"><Value>{qty}</Value></NamedSubString>
+            <NamedSubString Name="{eero_qty_source}"><Value>{qty}</Value></NamedSubString>
             <NamedSubString Name="Rev"><Value>{rev}</Value></NamedSubString>
             <NamedSubString Name="SKUDescription"><Value>{sku_description}</Value></NamedSubString>
         </Print>

@@ -103,6 +103,21 @@ export function useProductForm(
     carton_id_prefix: '',
   });
 
+  const customerCode = computed(() => {
+    const currentProps = 'value' in props ? props.value : props;
+    return currentProps.customers.find(c => c.id === formData.value.customer_id)?.code?.toUpperCase();
+  });
+  const fixedPackingMode = computed(() => {
+    if (customerCode.value === 'UI') return 'item_scan';
+    if (customerCode.value === 'ERRO') return 'weight_scale';
+    return null;
+  });
+  const packingMode = computed(() => fixedPackingMode.value ?? formData.value.packing_mode);
+  const isErroTemplate = computed(() => formData.value.template_type.startsWith('erro_'));
+  const isErroProduct = computed(() => customerCode.value === 'ERRO' || (
+    customerCode.value !== 'UI' && isErroTemplate.value
+  ));
+
   const checkTemplateValidity = async () => {
     const filename = getBaseName(formData.value.template_path || getCanonicalTemplateName(formData.value.template_type));
     isValidating.value = true;
@@ -131,15 +146,10 @@ export function useProductForm(
 
   const onCustomerChange = () => {
     const currentProps = 'value' in props ? props.value : props;
-    if (currentProps.isEdit) return;
-    const selectedCust = currentProps.customers.find(c => c.id === formData.value.customer_id);
-    if (!selectedCust) return;
-
-    const code = (selectedCust.code || '').toUpperCase();
-    if (code === 'ERRO') {
-      formData.value.packing_mode = 'weight_scale';
+    if (customerCode.value === 'ERRO') {
       formData.value.template_type = 'erro_01';
       formData.value.template_path = getCanonicalTemplateName(formData.value.template_type);
+      if (currentProps.isEdit) return;
       formData.value.packed_qty = formData.value.packed_qty === 1 ? 190 : formData.value.packed_qty;
       formData.value.pkg_prefix = formData.value.pkg_prefix || 'VHK0010237';
       formData.value.mfr_pn = formData.value.mfr_pn || 'NYS5998';
@@ -148,21 +158,13 @@ export function useProductForm(
       formData.value.min_weight = 12.300;
       formData.value.max_weight = 12.700;
       formData.value.weight_unit = 'kg';
-    } else if (code === 'UI') {
-      formData.value.packing_mode = 'item_scan';
+    } else if (customerCode.value === 'UI') {
       formData.value.template_type = 'standard';
       formData.value.template_path = '';
       formData.value.start_part = formData.value.start_part || 'VN';
-      formData.value.packed_qty = formData.value.packed_qty === 190 ? 10 : formData.value.packed_qty;
+      if (!currentProps.isEdit && formData.value.packed_qty === 190) formData.value.packed_qty = 10;
     }
   };
-
-  const isErroProduct = computed(() => {
-    const currentProps = 'value' in props ? props.value : props;
-    const cust = currentProps.customers.find(c => c.id === formData.value.customer_id);
-    const code = (cust?.code || '').toUpperCase();
-    return code === 'ERRO' || ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05', 'erro_06'].includes(formData.value.template_type);
-  });
 
   const onTemplateTypeChange = () => {
     if (formData.value.template_type === 'erro_06') {
@@ -251,6 +253,10 @@ export function useProductForm(
           factory_item_code: p.factory_item_code || '',
           carton_id_prefix: p.carton_id_prefix || '',
         };
+        if ((customerCode.value === 'UI' && isErroTemplate.value) ||
+            (customerCode.value === 'ERRO' && !isErroTemplate.value)) {
+          onCustomerChange();
+        }
       } else {
         const defaultCustomerId = currentProps.customers.length > 0 ? currentProps.customers[0].id : null;
         formData.value = {
@@ -289,19 +295,19 @@ export function useProductForm(
   );
 
   const setPackingMode = (mode: 'item_scan' | 'weight_scale') => {
+    if (fixedPackingMode.value) return;
     formData.value.packing_mode = mode;
-    const isErro = ['erro_01', 'erro_02', 'erro_03', 'erro_04', 'erro_05', 'erro_06'].includes(formData.value.template_type);
-    if (mode === 'weight_scale' && !isErro) {
+    if (mode === 'weight_scale' && !isErroTemplate.value) {
       formData.value.template_type = 'erro_01';
       formData.value.template_path = 'erro_01.btw';
-    } else if (mode === 'item_scan' && isErro) {
+    } else if (mode === 'item_scan' && isErroTemplate.value) {
       formData.value.template_type = 'standard';
       formData.value.template_path = '';
     }
   };
 
   const handleSubmit = () => {
-    if (formData.value.packing_mode === 'weight_scale') {
+    if (packingMode.value === 'weight_scale') {
       if (formData.value.min_weight === null || formData.value.min_weight === undefined ||
           formData.value.max_weight === null || formData.value.max_weight === undefined) {
         system.showNotification('Vui lòng nhập đầy đủ Min Weight và Max Weight', 'warning');
@@ -321,13 +327,15 @@ export function useProductForm(
         return;
       }
     }
-    emit('submit', { ...formData.value });
+    emit('submit', { ...formData.value, packing_mode: packingMode.value });
   };
 
   return {
     formData,
     availableTemplates,
     isErroProduct,
+    fixedPackingMode,
+    packingMode,
     isValidating,
     validationStatus,
     formatBytes,

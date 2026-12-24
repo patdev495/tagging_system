@@ -5,12 +5,15 @@ Hệ thống quản lý đóng gói và in ấn nhãn thùng hàng (Carton) tíc
 ## Language
 
 **Customer**:
-Tổ chức hoặc đối tác sở hữu các sản phẩm cần được đóng gói và dán nhãn. Mỗi Customer có mã định danh kỹ thuật (`code`, ví dụ: `UI`, `ERRO`) và tên hiển thị chính thức (`name`, ví dụ: `Universal Instruments`, `Erro`). Erro là Customer duy nhất cho năm mẫu tem `erro_01`–`erro_05`; A11 chỉ là tên lịch sử cần nhận diện khi chuyển dữ liệu, không phải Customer hoặc nhánh cần hiển thị/lọc báo cáo.
+Tổ chức hoặc đối tác sở hữu các sản phẩm cần được đóng gói và dán nhãn. Mỗi Customer có mã định danh kỹ thuật (`code`, ví dụ: `UI`, `ERRO`) và tên hiển thị chính thức (`name`, ví dụ: `Universal Instruments`, `Erro`). Erro là Customer duy nhất cho các mẫu tem `erro_01`–`erro_06`. Tên lịch sử A11 dùng để nhận diện khi chuyển dữ liệu.
 _Avoid_: Client, đối tác, đối tác mua hàng
 
 **Erro Label Template Code**:
-Mã kỹ thuật ổn định xác định một trong năm mẫu tem của Customer Erro: `erro_01`, `erro_02`, `erro_03`, `erro_04`, hoặc `erro_05`. Ba mã đang hoạt động ánh xạ từ hệ thống cũ theo thứ tự: `a11` → `erro_01`, `a11_tem2` → `erro_02`, và `a11_tem3` → `erro_03`. `erro_04` áp dụng cho tem eero Mỹ (PD027032). `erro_05` áp dụng cho tem thùng ngoài PEGATRON (PD016906). Mọi Reprint của Erro yêu cầu quyền Admin; số Carton SN gốc được giữ nguyên.
+Mã kỹ thuật ổn định xác định một trong sáu mẫu tem của Customer Erro: `erro_01` đến `erro_06`. Ba mã ánh xạ từ hệ thống cũ theo thứ tự: `a11` → `erro_01`, `a11_tem2` → `erro_02`, và `a11_tem3` → `erro_03`. `erro_04` áp dụng cho tem eero Mỹ (PD027032). `erro_05` áp dụng cho tem thùng ngoài PEGATRON (PD016906). `erro_06` áp dụng cho tem eero dọc theo PD027504 Rev A. Mọi Reprint của Erro yêu cầu quyền Admin; số Carton SN gốc được giữ nguyên.
 _Avoid_: Tem A11, loại tem A11
+
+**Erro 06 Label Template**:
+Mẫu tem thùng dọc 77 × 102 mm theo PD027504 Rev A, dùng mã `erro_06`. Bốn Product dùng chung một mẫu và điền dữ liệu theo từng Product và Carton. Số lượng chuẩn mỗi thùng là 1.000 cho `2M21-00508-0001H`, 190 cho `2M21-00508-0002H`, 50 cho `2M21-00508-0003H` và 20 cho `2M21-00508-0005H`.
 
 **Product**:
 Một loại sản phẩm thuộc về một Customer, định nghĩa các quy tắc đóng gói (như số lượng mỗi thùng, đường dẫn file tem nhãn, tiền tố số sê-ri).
@@ -29,16 +32,16 @@ Mã liệu nội bộ của Luxshare, được cấu hình riêng cho Product Te
 _Avoid_: APN-Rev, mã liệu khách hàng
 
 **Carton**:
-Một thùng hàng vật lý chứa các sản phẩm (Product), được đại diện bởi một mã số sê-ri thùng duy nhất (Carton SN).
+Một thùng hàng vật lý chứa các sản phẩm (Product), được đại diện bởi một mã số sê-ri thùng (Carton SN). Với `erro_06`, nhận diện thùng bằng Product và Carton SN vì các Product khác nhau có thể có cùng Carton SN.
 _Avoid_: Hộp, thùng chứa, kiện hàng
 
 **Carton SN**:
 Mã số sê-ri duy nhất của Carton, được sinh theo quy tắc cấu hình của từng Customer/Product:
 - Với khách hàng UI: Tiền tố `start_part` (mặc định `CN` - Carton Number), theo sau là ngày tháng (`YYMM`), ký tự phân biệt sản phẩm và số thứ tự 5 chữ số reset hàng tháng.
 - Với khách hàng Erro - `erro_01` (`PD014736`): Tiền tố định danh sản phẩm (VD: `VHK0010237`), theo sau là ngày tháng (`YYMM`) và số thứ tự 6 chữ số reset hàng năm (PKG ID). Bộ đếm là riêng theo Product; Carton SN Tem 1 có thể trùng giữa các Product khác nhau.
-- Với khách hàng Erro - `erro_02` (`PD027504`): Mã SSCC 18 chữ số theo chuẩn GS1 `037033907{seq:07d}{cd}` với số thứ tự sê-ri 7 chữ số tăng liên tục không reset, mã kiểm tra tính theo Modulo 10.
-- Với khách hàng Erro - `erro_03` (`PD024364`): Mã định danh thùng xuất xưởng Luxshare NME gồm 17 ký tự: mã nhà cung ứng 7 chữ số (mặc định xưởng Việt Nam là `1012665`), thời gian sản xuất 6 chữ số (`YYMMDD`), và số thứ tự 4 chữ số reset theo ngày.
-- Với khách hàng Erro - `erro_04` (`PD027032`): Mã định danh thùng xuất eero Mỹ gồm 8 ký tự: tiền tố cáp (`H` hoặc `K`), ngày sản xuất mã hóa base-32 (`YMD`), và chuỗi base-32 4 ký tự không reset dùng chung cho toàn bộ Product erro_04.
+- Với khách hàng Erro - `erro_02` (`PD027504`): Mã định danh SSCC gồm 17 chữ số theo bản vẽ khách hàng (`0` + mã công ty 8 chữ số + số thứ tự 7 chữ số + mã kiểm tra Modulo 10: `037033907{seq:07d}{cd}`) với số thứ tự sê-ri tăng liên tục không reset.
+- Với khách hàng Erro - `erro_03` (`PD024364`): Mã định danh thùng xuất xưởng Luxshare NME gồm 17 ký tự: mã nhà cung ứng 7 chữ số (mặc định xưởng Việt Nam là `1012665`), thời gian sản xuất 6 chữ số (`YYMMDD`), và số thứ tự 4 chữ số reset theo năm (bắt đầu lại từ `0001` vào ngày 01/01 hàng năm). Bộ đếm là riêng theo Product và mã nhà cung ứng.
+- Với khách hàng Erro - `erro_04` (`PD027032`): Mã định danh thùng xuất eero Mỹ gồm 8 ký tự: tiền tố cáp (`H` hoặc `K`), ngày sản xuất mã hóa base-32 (`YMD`), và chuỗi base-32 4 ký tự dùng chung cho toàn bộ Product erro_04, tự động reset về `0001` vào ngày 01/01 đầu năm dương lịch.
 - Với khách hàng Erro - `erro_05` (`PD016906`): Mã định danh thùng PEGATRON gồm 18 ký tự: mã nhà cung ứng (`MC220TW1`), số cố định `2`, năm (`YY`), tuần (`WW`) và số thứ tự 5 chữ số dùng chung cho mọi Product erro_05, reset về `50001` vào đầu mỗi tháng đối với xưởng Việt Nam (dải `50001`–`99999`).
 _Avoid_: Box SN, mã vạch thùng, PKG ID (trừ phi gọi theo tên trường trên tem Erro 01)
 
@@ -47,19 +50,22 @@ Thao tác chỉ dành cho Admin để tạo, in và lưu một Carton Erro thậ
 _Avoid_: Nhập số tay khi in, reset tùy ý, chỉnh số theo ca
 
 **Erro 04 Carton Sequence**:
-Bộ đếm chung, tăng đơn điệu và không reset cho mọi Product dùng Erro Label Template Code `erro_04`. Bộ đếm được biểu diễn bằng bốn ký tự base-32 từ `0001` đến `ZZZZ`, dùng `0`-`9` và chữ cái trừ `I`, `L`, `O`, `U`; tiền tố `H` (CAT6A) hoặc `K` (CAT5E) không tạo bộ đếm riêng.
-_Avoid_: Số thứ tự theo ngày, bộ đếm H/K riêng, số thập phân bốn chữ số
+Bộ đếm chung cho mọi Product dùng Erro Label Template Code `erro_04`, tăng đơn điệu trong từng năm và reset về `0001` vào đầu năm dương lịch theo Giờ Cục bộ máy chủ. Bộ đếm được biểu diễn bằng bốn ký tự base-32 từ `0001` đến `ZZZZ`, dùng `0`-`9` và chữ cái trừ `I`, `L`, `O`, `U`; tiền tố `H` (CAT6A) hoặc `K` (CAT5E) không tạo bộ đếm riêng.
+_Avoid_: Số thứ tự theo ngày, bộ đếm H/K riêng, bộ đếm không reset, số thập phân bốn chữ số
 
 **Erro 05 Carton Sequence**:
 Bộ đếm chung cho mọi Product dùng Erro Label Template Code `erro_05`, biểu diễn bằng năm chữ số từ `50001` đến `99999` cho xưởng Việt Nam, tự động reset về `50001` vào 00:00 ngày đầu tiên mỗi tháng theo Giờ Cục bộ máy chủ; không reset theo tuần hay tách bộ đếm riêng theo từng mã hàng. Tiền tố nhà cung ứng (mặc định `MC220TW1`) được cấu hình trong trường `pkg_prefix` tại phân hệ Quản trị (Admin) và không được phép chỉnh sửa tại giao diện trạm đóng gói.
 _Avoid_: Sê-ri reset theo tuần, bộ đếm riêng theo Product, sê-ri bắt đầu từ 00001 tại Việt Nam, sửa mã nhà cung ứng tại trạm cân
+
+**Erro 06 Carton Sequence**:
+Bộ đếm riêng cho từng Product `erro_06`, bắt đầu từ `0001` và reset về `0001` vào đầu năm dương lịch. Bộ đếm là phần `NNNN` của Carton ID `H/K + YMD + NNNN` và chạy đến `ZZZZ`, bỏ các chữ `I`, `L`, `O`, `U` theo PD027504 Rev A. Tiền tố là `H` cho CAT6A và `K` cho CAT5E. `YMD` và trường `Date` (`YYMMDD`) cùng lấy ngày in tem lần đầu. Các Carton ID trong bốn mẫu gốc là dữ liệu mẫu chưa in cho thùng thật.
 
 **Erro 04 Carton ID Prefix**:
 Ký tự đầu của Carton SN thuộc Product `erro_04`, được cấu hình bắt buộc theo Product: `H` cho CAT6A và `K` cho CAT5E. Đây là metadata ổn định, không được suy luận từ SKU hay SKU Description.
 _Avoid_: Tự nhận diện loại cáp từ tên sản phẩm, pkg_prefix
 
 **SSCC**:
-Mã định danh công-ten-nơ vận chuyển duy nhất theo tiêu chuẩn GS1 (Serial Shipping Container Code, 18 chữ số), bắt đầu bằng `(00)`, dùng làm mã định danh Carton SN cho tem thùng xuất xưởng CM của khách hàng Erro (`erro_02`).
+Mã định danh công-ten-nơ vận chuyển theo tiêu chuẩn GS1 (Serial Shipping Container Code), bắt đầu bằng `(00)` trên nhãn hiển thị; đối với tem thùng xuất xưởng CM của khách hàng Erro (`erro_02`, bản vẽ PD027504), Carton SN thực tế gồm 17 chữ số (`0` + 8 số Company Prefix + 7 số Sequence + 1 số Check Digit) tăng liên tục không reset.
 _Avoid_: Pallet code, mã công-ten-nơ, mã vận đơn
 
 **ASIN**:
@@ -91,7 +97,7 @@ Phiên bản khách hàng áp dụng cho Product, được in tại trường `R
 _Avoid_: Revision mặc định, revision của file tem
 
 **Factory P/N**:
-Mã số thành phẩm hoặc vật tư nội bộ nhà máy (厂内料号, ví dụ: `1LAE0009D2U004MAAR`), được lưu cho Product trong mapping Factory P/N và xuất hiện tại trường `walitm` của công lệnh ShopFloorDW. Đây là khóa duy nhất để xác định chính xác Product và mẫu tem cần in; `wadl01` chỉ là tên/mã khách hàng để đối chiếu hoặc fallback cho dữ liệu lịch sử chưa mapping. Với Customer Erro, Factory P/N xác định **Erro Label Template Code** theo năm bản vẽ PD; không suy luận mẫu tem từ SKU.
+Mã số thành phẩm hoặc vật tư nội bộ nhà máy (厂内料号, ví dụ: `1LAE0009D2U004MAAR`), xuất hiện tại trường `walitm` của công lệnh ShopFloorDW. Với Erro 06, các cặp Factory P/N và mã hàng khách `wadl01` đã xác minh xác định đúng Product. Factory P/N `1LAX0091C2U006MAAP` được dùng cho cả `2M21-00508-0002H` lẫn `2M21-00508-0003H` và yêu cầu `wadl01` khớp một trong hai. Các mẫu hiện hữu khác sử dụng ánh xạ Factory P/N theo Customer.
 _Avoid_: Mã xưởng, Customer Reference, tên con hàng, Factory Item Code
 
 **Factory Item Code**:
@@ -99,8 +105,12 @@ Mã ITEM nội bộ của nhà máy dùng để đối chiếu Product với b�
 _Avoid_: SKU, Supplier PN, mã in nhãn
 
 **Carton Item**:
-Một sản phẩm con riêng lẻ được quét bằng máy quét sê-ri để xếp vào thùng (Carton), được định danh bởi một mã sê-ri sản phẩm (Item SN).
+Một sản phẩm con riêng lẻ được quét bằng máy quét sê-ri để xếp vào thùng (Carton), được định danh bởi một mã sê-ri sản phẩm (Item SN). Một Carton Item chỉ thuộc một Carton UI tại một thời điểm; khi quét lại Carton gốc, mã của chính Carton đó vẫn hợp lệ.
 _Avoid_: Serial sản phẩm, sê-ri quét
+
+**Item SN Conflict**:
+Trạng thái khi Item SN được quét đã thuộc một hoặc nhiều Carton UI khác. Trạm đóng gói phát hiện ngay khi quét, từ chối thêm mã và mở modal chỉ-tra-cứu thông tin các Carton đang sở hữu mã để người vận hành đối chiếu.
+_Avoid_: Mã con trùng, lỗi quét trùng
 
 **Job Order**:
 Mã lệnh sản xuất hoặc lệnh đóng gói dùng để nhóm nhiều Carton lại với nhau trong cùng một đợt chạy.

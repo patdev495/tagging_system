@@ -1,13 +1,17 @@
 import datetime
+import io
 
+import openpyxl
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from src.core import models
-from src.core.database import Base
-from src.features.history import service
+from src.core.database import Base, get_db
+from src.features.history import router, service
 
 
 @pytest.fixture
@@ -24,6 +28,31 @@ def db_session():
         yield session
     finally:
         session.close()
+
+
+def test_history_returns_carton_without_product(db_session):
+    carton = models.Carton(carton_sn="LEGACY-SN", status="SUCCESS")
+    db_session.add(carton)
+    db_session.commit()
+    carton_id = carton.id
+
+    app = FastAPI()
+    app.include_router(router.router, prefix="/api/v1")
+    app.dependency_overrides[get_db] = lambda: db_session
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/cartons?skip=0&limit=50")
+        assert response.status_code == 200
+        history = response.json()
+        assert history["total"] == 1
+        assert history["items"][0]["id"] == carton_id
+        assert history["items"][0]["product_id"] is None
+        assert history["items"][0]["product"] is None
+
+        detail = client.get(f"/api/v1/cartons/{carton_id}")
+        assert detail.status_code == 200
+        assert detail.json()["product_id"] is None
+
 
 def test_filter_cartons_by_date_range_inclusive(db_session):
     """Test filtering cartons by start_date and end_date (inclusive of entire days)."""
@@ -120,3 +149,35 @@ def test_filter_cartons_by_job_order_and_po(db_session):
     res_po = service.get_cartons(db_session, po_number="4455")
     assert res_po["total"] == 1
     assert res_po["items"][0].carton_sn == "SN-PO"
+
+
+def test_combined_order_search_filters_history_and_excel(db_session):
+    db_session.add_all([
+        models.Carton(carton_sn="SN-JO", job_order="1274800", status="SUCCESS"),
+        models.Carton(carton_sn="SN-PO", po_number="PO-1274800", status="SUCCESS"),
+        models.Carton(carton_sn="SN-OTHER", job_order="1274801", status="SUCCESS"),
+        models.Carton(carton_sn="SN-FAILED", job_order="1274800", status="FAILED"),
+    ])
+    db_session.commit()
+
+    app = FastAPI()
+    app.include_router(router.router, prefix="/api/v1")
+    app.dependency_overrides[get_db] = lambda: db_session
+    params = {"order_search": " 1274800 ", "status": "SUCCESS"}
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/cartons", params=params)
+        assert response.status_code == 200
+        assert response.json()["total"] == 2
+        assert {item["carton_sn"] for item in response.json()["items"]} == {"SN-JO", "SN-PO"}
+
+        export = client.get("/api/v1/cartons/export", params=params)
+        assert export.status_code == 200
+        with io.BytesIO(export.content) as content:
+            workbook = openpyxl.load_workbook(content, read_only=True)
+            try:
+                headers, *rows = workbook["Tong_Hop_Carton"].values
+                sn_column = headers.index("Mã Carton SN")
+                assert {row[sn_column] for row in rows} == {"SN-JO", "SN-PO"}
+            finally:
+                workbook.close()

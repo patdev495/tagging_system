@@ -22,6 +22,7 @@ def list_cartons(
     customer_id: int | None = Query(None),
     job_order: str | None = Query(None),
     po_number: str | None = Query(None),
+    order_search: str | None = Query(None),
     db: Session = Depends(get_db)
 ):
     """Lấy danh sách lịch sử thùng hàng (có phân trang và lọc đa chiều)"""
@@ -37,6 +38,7 @@ def list_cartons(
         customer_id=customer_id,
         job_order=job_order,
         po_number=po_number,
+        order_search=order_search,
     )
 
 @router.get("/export")
@@ -50,6 +52,7 @@ def export_cartons(
     customer_id: int | None = Query(None),
     job_order: str | None = Query(None),
     po_number: str | None = Query(None),
+    order_search: str | None = Query(None),
     db: Session = Depends(get_db)
 ):
     """Xuất báo cáo danh sách thùng ra file Excel (chế độ summary hoặc detailed)"""
@@ -64,6 +67,7 @@ def export_cartons(
         customer_id=customer_id,
         job_order=job_order,
         po_number=po_number,
+        order_search=order_search,
     )
     
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")

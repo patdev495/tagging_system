@@ -117,7 +117,7 @@
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Work Order / PO#</label>
           <input 
-            v-model="filters.job_order" 
+            v-model="filters.order_search"
             type="text" 
             placeholder="JO-5544 / PO-4500..." 
             class="w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium"
@@ -291,10 +291,10 @@ const dateError = ref<boolean>(false);
 
 interface HistoryFilters {
   search: string; customer_id: number | null; product_id: number | null;
-  status: string | null; start_date: string; end_date: string; job_order: string;
+  status: string | null; start_date: string; end_date: string; order_search: string;
 }
 const initFilters = (): HistoryFilters => ({
-  search: '', customer_id: null, product_id: null, status: null, start_date: '', end_date: '', job_order: ''
+  search: '', customer_id: null, product_id: null, status: null, start_date: '', end_date: '', order_search: ''
 });
 const filters = ref<HistoryFilters>(initFilters());
 const filteredProducts = computed(() => {
@@ -315,6 +315,16 @@ const resetFilters = () => {
   fetchHistory(0);
 };
 
+const getFilterParams = () => ({
+  search: filters.value.search || undefined,
+  customer_id: filters.value.customer_id || undefined,
+  product_id: filters.value.product_id || undefined,
+  status: filters.value.status || undefined,
+  start_date: filters.value.start_date || undefined,
+  end_date: filters.value.end_date || undefined,
+  order_search: filters.value.order_search || undefined
+});
+
 const fetchHistory = async (page: number = 0) => {
   isLoading.value = true;
   try {
@@ -322,14 +332,7 @@ const fetchHistory = async (page: number = 0) => {
     const res = await historyApi.getCartons({
       skip: page * 50,
       limit: 50,
-      search: filters.value.search || undefined,
-      customer_id: filters.value.customer_id || undefined,
-      product_id: filters.value.product_id || undefined,
-      status: filters.value.status || undefined,
-      start_date: filters.value.start_date || undefined,
-      end_date: filters.value.end_date || undefined,
-      job_order: filters.value.job_order || undefined,
-      po_number: filters.value.job_order || undefined
+      ...getFilterParams()
     });
     history.value = res.data.items;
     totalCount.value = res.data.total;
@@ -384,18 +387,7 @@ const handleExport = async (mode: 'summary' | 'detailed') => {
     isExporting.value = true;
     system.showNotification(t('admin.export_initializing'), 'info');
 
-    const params: Record<string, any> = {
-      search: filters.value.search || undefined,
-      customer_id: filters.value.customer_id || undefined,
-      product_id: filters.value.product_id || undefined,
-      status: filters.value.status || undefined,
-      start_date: filters.value.start_date || undefined,
-      end_date: filters.value.end_date || undefined,
-      job_order: filters.value.job_order || undefined,
-      po_number: filters.value.job_order || undefined
-    };
-
-    const res = await historyApi.exportCartons(params, mode);
+    const res = await historyApi.exportCartons(getFilterParams(), mode);
     const blob = new Blob([res.data], { 
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
     });

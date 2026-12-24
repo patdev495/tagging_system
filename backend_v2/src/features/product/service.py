@@ -3,7 +3,8 @@ from typing import Any
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from src.core.models import Carton, Customer, Product, ProductInternalFactoryPartNumber
@@ -16,15 +17,26 @@ def normalize_internal_factory_part_number(value: Any) -> str:
     return (str(value) if value is not None else "").strip().upper()
 
 
-def _validate_erro_internal_factory_part_number(db: Session, product: Product, *, required: bool = False) -> None:
-    customer = db.query(Customer).filter(Customer.id == product.customer_id).first()
-    if not customer or getattr(customer, "code", None) != "ERRO":
-        return
+def _resolve_packing_mode(
+    customer_code: str | None, template_type: str | None, packing_mode: str | None,
+) -> str | None:
+    if customer_code == "UI":
+        if (template_type or "").startswith("erro_"):
+            raise HTTPException(status_code=422, detail="Sản phẩm UI cần sử dụng mẫu tem dành cho UI.")
+        return "item_scan"
 
+    if customer_code == "ERRO":
+        return "weight_scale"
+
+    if template_type in {"erro_04", "erro_06"} and packing_mode != "weight_scale":
+        template_name = template_type.replace("_", " ").title()
+        raise HTTPException(status_code=422, detail=f"{template_name} Product requires weight_scale packing_mode")
+    return packing_mode
+
+
+def _validate_erro_internal_factory_part_number(db: Session, product: Product) -> None:
     normalized_value = normalize_internal_factory_part_number(product.internal_factory_part_number)
     if not normalized_value:
-        if required:
-            raise HTTPException(status_code=422, detail="Product Erro requires internal_factory_part_number.")
         return
 
     product.internal_factory_part_number = normalized_value  # type: ignore
@@ -250,23 +262,24 @@ def delete_product_factory_part_number(
 
 
 def create_product(db: Session, product: schemas.ProductCreate):
-    db_product = Product(**product.model_dump())
-    _validate_erro_internal_factory_part_number(db, db_product, required=False)
+    customer = db.get(Customer, product.customer_id)
+    customer_code = customer.code.upper() if customer else None
+    product_data = product.model_dump()
+    product_data["packing_mode"] = _resolve_packing_mode(customer_code, product.template_type, product.packing_mode)
+    db_product = Product(**product_data)
+    if customer_code == "ERRO":
+        _validate_erro_internal_factory_part_number(db, db_product)
     db.add(db_product)
     db.flush()
 
     # If an internal_factory_part_number was provided upon creation, sync it into mapping table
-    if getattr(db_product, "internal_factory_part_number", None):
-        norm = normalize_internal_factory_part_number(db_product.internal_factory_part_number)
-        customer = db.query(Customer).filter(Customer.id == db_product.customer_id).first()
-        if customer and getattr(customer, "code", None) == "ERRO":
-            mapping = ProductInternalFactoryPartNumber(
-                product_id=db_product.id,
-                customer_id=customer.id,
-                internal_factory_part_number=norm,
-                source_drawing_code="LEGACY",
-            )
-            db.add(mapping)
+    if customer_code == "ERRO" and db_product.internal_factory_part_number:
+        db.add(ProductInternalFactoryPartNumber(
+            product_id=db_product.id,
+            customer_id=db_product.customer_id,
+            internal_factory_part_number=normalize_internal_factory_part_number(db_product.internal_factory_part_number),
+            source_drawing_code="LEGACY",
+        ))
 
     db.commit()
     db.refresh(db_product)
@@ -279,34 +292,41 @@ def update_product(db: Session, product_id: int, product: schemas.ProductUpdate)
         return None
 
     update_data = product.model_dump(exclude_unset=True)
+    customer_id = update_data.get("customer_id", db_product.customer_id)
+    customer = db.get(Customer, customer_id) if customer_id is not None else None
+    customer_code = customer.code.upper() if customer else None
+    update_data["packing_mode"] = _resolve_packing_mode(
+        customer_code,
+        update_data.get("template_type", db_product.template_type),
+        update_data.get("packing_mode", db_product.packing_mode),
+    )
     for key, value in update_data.items():
         setattr(db_product, key, value)
 
-    _validate_erro_internal_factory_part_number(
-        db,
-        db_product,
-        required=False,
-    )
+    if customer_code == "ERRO":
+        _validate_erro_internal_factory_part_number(db, db_product)
 
-    if "internal_factory_part_number" in update_data and getattr(db_product, "internal_factory_part_number", None):
+    if (
+        customer_code == "ERRO"
+        and "internal_factory_part_number" in update_data
+        and db_product.internal_factory_part_number
+    ):
         norm = normalize_internal_factory_part_number(db_product.internal_factory_part_number)
-        customer = db.query(Customer).filter(Customer.id == db_product.customer_id).first()
-        if customer and getattr(customer, "code", None) == "ERRO":
-            existing = (
-                db.query(ProductInternalFactoryPartNumber)
-                .filter(
-                    ProductInternalFactoryPartNumber.customer_id == customer.id,
-                    func.upper(ProductInternalFactoryPartNumber.internal_factory_part_number) == norm,
-                )
-                .first()
+        existing = (
+            db.query(ProductInternalFactoryPartNumber)
+            .filter(
+                ProductInternalFactoryPartNumber.customer_id == db_product.customer_id,
+                func.upper(ProductInternalFactoryPartNumber.internal_factory_part_number) == norm,
             )
-            if not existing:
-                db.add(ProductInternalFactoryPartNumber(
-                    product_id=db_product.id,
-                    customer_id=customer.id,
-                    internal_factory_part_number=norm,
-                    source_drawing_code="LEGACY",
-                ))
+            .first()
+        )
+        if not existing:
+            db.add(ProductInternalFactoryPartNumber(
+                product_id=db_product.id,
+                customer_id=db_product.customer_id,
+                internal_factory_part_number=norm,
+                source_drawing_code="LEGACY",
+            ))
 
     if db_product.template_type in {"erro_04", "erro_06"}:
         try:
@@ -353,12 +373,33 @@ def update_product(db: Session, product_id: int, product: schemas.ProductUpdate)
 
 
 def delete_product(db: Session, product_id: int):
+    if db.get_bind().dialect.name == "sqlite":
+        # Hold the writer lock between checking carton history and deleting the product.
+        db.execute(
+            update(Product)
+            .where(Product.id == product_id)
+            .values(item_name=Product.item_name)
+            .execution_options(synchronize_session=False)
+        )
+
     db_product = get_product_by_id(product_id, db)
     if not db_product:
         return False
 
+    linked_cartons = db.query(Carton.id).filter(Carton.product_id == product_id)
+    conflict_message = "Không thể xóa sản phẩm vì đã có lịch sử đóng thùng."
+    if linked_cartons.first() is not None:
+        raise HTTPException(status_code=409, detail=conflict_message)
+
     db.delete(db_product)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        # The foreign key can reject deletion if packing saved a carton after the check.
+        if linked_cartons.first() is not None:
+            raise HTTPException(status_code=409, detail=conflict_message) from exc
+        raise
     return True
 
 

@@ -13,11 +13,13 @@ cd ..
 
 ### Bước 2: Deploy backend lên production server
 ```
+# Cập nhật source, đồng bộ dependency Python và khởi động lại service backend
 ssh Admin@192.168.209.62 "cd /d D:\projects_production\NY_tagging_sys_new && git reset --hard origin/main && git pull origin main && cd backend_v2 && C:\Users\Admin\.local\bin\uv sync && nssm restart ny-tagging-8002"
 ```
 
 ### Bước 3: Copy dist lên production server (vào backend_v2/static/)
 ```
+# Đẩy bundle frontend vừa build ở Bước 1 sang thư mục FastAPI đang phục vụ
 scp -r .\frontend_v2\dist\* Admin@192.168.209.62:"D:/projects_production/NY_tagging_sys_new/backend_v2/static/"
 ```
 

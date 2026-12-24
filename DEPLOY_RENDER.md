@@ -1,4 +1,4 @@
-# Hướng dẫn Deploy NY Tagging System (Native Python)
+e# Hướng dẫn Deploy NY Tagging System (Native Python)
 
 Quy trình này không sử dụng Docker, giúp hệ thống khởi động nhanh hơn trên Render.
 

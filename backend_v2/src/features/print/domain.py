@@ -201,7 +201,8 @@ class BTXMLDocument:
             substrings["Date"] = (
                 carton.date_code if template_type == "erro_06" and carton.date_code else created_at.strftime("%y%m%d")
             )
-            substrings["Qty"] = str(product.packed_qty or actual_qty or "")
+            quantity_source = "QTY" if template_type == "erro_06" else "Qty"
+            substrings[quantity_source] = str(product.packed_qty or actual_qty or "")
             substrings["Rev"] = getattr(product, "revision", "") or ""
             substrings["SKUDescription"] = getattr(product, "product_desc", "") or ""
         elif template_type == "erro_05":
@@ -266,6 +267,7 @@ class BTXMLDocument:
             "printer_tag": printer_tag,
             "item_name": self.substrings.get("ItemName", ""),
             "qty": self.substrings.get("Qty") or self.substrings.get("QTY", ""),
+            "eero_qty_source": "QTY" if template_type == "erro_06" else "Qty",
             "carton_sn": self.substrings.get("CartonSN", ""),
             "upc": self.substrings.get("UPC", ""),
             "qr_content": self.substrings.get("QR_Content", ""),
