@@ -17,18 +17,21 @@ export function useAgentHealth(options: UseAgentHealthOptions) {
   const templateMissing = ref<boolean>(false);
   const templateFilename = ref<string>('');
   let agentCheckInterval: ReturnType<typeof setInterval> | null = null;
+  let templateCheckId = 0;
 
   const getSettings = (): AgentHealthSettings => {
     return unref(options.settings) || {};
   };
 
   const checkTemplateExists = async () => {
+    const checkId = ++templateCheckId;
     const s = getSettings();
     const product = options.currentProduct.value;
+    const isCurrentCheck = () => checkId === templateCheckId && options.currentProduct.value === product;
 
     if (s.printMode !== 'local' || !agentConnected.value || !product) {
       templateMissing.value = false;
-      return;
+      return false;
     }
 
     const canonicalFallback = product.template_type === 'erro_05'
@@ -50,14 +53,17 @@ export function useAgentHealth(options: UseAgentHealthOptions) {
       const agentUrl = s.agentUrl || 'http://127.0.0.1:8080';
       const localDir = s.localTemplateDir || '';
       const url = `${agentUrl}/check-file?folder=${encodeURIComponent(localDir)}&filename=${encodeURIComponent(filename)}`;
-      const resp = await fetch(url);
+      const resp = await fetch(url, { signal: AbortSignal.timeout(1500) });
       if (resp.ok) {
         const data = await resp.json();
-        templateMissing.value = !data.exists;
+        if (!isCurrentCheck()) return false;
+        templateMissing.value = data.exists === false;
+        return data.exists === true;
       }
     } catch {
-      templateMissing.value = false;
+      if (isCurrentCheck()) templateMissing.value = false;
     }
+    return false;
   };
 
   const checkAgentHealth = async () => {

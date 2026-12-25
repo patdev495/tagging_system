@@ -1,9 +1,11 @@
 import { ref, computed, type Ref } from 'vue';
+import { isAxiosError } from 'axios';
 import i18n from '../../../../i18n';
 import packingApi from '../../api';
 import printApi from '../../../print/api';
 import { evaluateScaleTolerance, type ScaleToleranceResult } from '../../utils/scaleTolerance';
 import type { Product, Carton, ScaleReading, ScaleStatus } from '../../../../types/api';
+import { erro06LabelErrors } from '../erro06Label';
 
 export interface WeighAndPrintSettings {
   agentUrl?: string;
@@ -34,7 +36,6 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
     selectedProduct,
     activeJobOrder,
     activePO,
-    activeLot,
     isAgentOnline,
     scaleReading,
     scaleStatus,
@@ -94,19 +95,31 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
   };
 
   const triggerWeighAndPrint = async () => {
-    if (!selectedProduct.value) {
+    if (isPrinting.value) return;
+    const product = selectedProduct.value;
+    if (!product) {
       notify?.(t('erro.choose_product'), 'warning');
       openProductModal?.();
       return;
     }
 
-    const isTem2 = selectedProduct.value.template_type === 'erro_02';
-    const isTem3 = selectedProduct.value.template_type === 'erro_03';
-    const isTem5 = selectedProduct.value.template_type === 'erro_05';
-    if (!isTem2 && !isTem3 && !isTem5 && !activePO.value?.trim()) {
+    const isTem2 = product.template_type === 'erro_02';
+    const isTem3 = product.template_type === 'erro_03';
+    const isTem5 = product.template_type === 'erro_05';
+    const isErro06 = product.template_type === 'erro_06';
+    const po = activePO.value?.trim() || '';
+    if (!isTem2 && !isTem3 && !isTem5 && !po) {
       notify?.(t('erro.po_required_placeholder'), 'warning');
       openBatchModal?.();
       return;
+    }
+
+    if (isErro06) {
+      const errors = erro06LabelErrors(product, po, t('erro.erro_06_weight_limits'));
+      if (errors.length) {
+        notify?.(t('erro.cannot_print_missing', { fields: errors.join(', ') }), 'warning');
+        return;
+      }
     }
 
     if (!toleranceResult.value.canPrint) {
@@ -115,14 +128,12 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
         title: getToleranceTitle(toleranceResult.value.status),
         message: getToleranceMessage(toleranceResult.value.status),
         currentWeight: scaleReading.value.weight,
-        minWeight: selectedProduct.value?.min_weight ?? 0.150,
-        maxWeight: selectedProduct.value?.max_weight ?? 0.200,
+        minWeight: product.min_weight ?? 0.150,
+        maxWeight: product.max_weight ?? 0.200,
       };
       showToleranceErrorModal.value = true;
       return;
     }
-
-    if (isPrinting.value) return;
 
     isPrinting.value = true;
     const currentWeight = scaleReading.value.weight;
@@ -131,10 +142,10 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
     try {
       // 1. Call Backend API to allocate the next Erro serial number and generate BTXML.
       const res = await packingApi.weighPackCarton({
-        product_id: selectedProduct.value.id,
+        product_id: product.id,
         weight: currentWeight,
         job_order: activeJobOrder?.value?.trim() || undefined,
-        po_number: isTem2 ? undefined : (activePO.value?.trim() || undefined),
+        po_number: isTem2 ? undefined : (po || undefined),
         lot_number: undefined,
         printer_name: settings.printerName || undefined,
         template_path: settings.templatePath || undefined,
@@ -142,7 +153,7 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
       });
 
       const newCarton = res.data;
-      const btxmlContent = (newCarton as any).btxml;
+      const btxmlContent = newCarton.btxml;
 
       if (!btxmlContent) {
         throw new Error('Backend did not return BTXML payload');
@@ -182,7 +193,14 @@ export function useWeighAndPrint(options: UseWeighAndPrintOptions) {
       advanceSequence();
 
       notify?.(t('erro.print_success', { sn: newCarton.carton_sn }), 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (isErro06 && isAxiosError<{ error?: string }>(err) && err.response?.status === 400) {
+        const message = err.response.data?.error;
+        if (typeof message === 'string' && message) {
+          notify?.(message, 'error');
+          return;
+        }
+      }
       console.error('Erro print failed:', err);
       notify?.(t('erro.print_failed'), 'error');
     } finally {

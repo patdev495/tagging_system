@@ -198,6 +198,8 @@
     "check_again": "Kiểm Tra Lại",
     "sending_print": "ĐANG GỬI LỆNH IN...",
     "template_missing_action": "THIẾU FILE MẪU {filename} — KIỂM TRA LẠI",
+    "checking_print_template": "ĐANG KIỂM TRA FILE MẪU...",
+    "print_template_unverified": "Chưa kiểm tra được file mẫu {filename}. Kiểm tra Print Agent rồi thử lại.",
     "label_data_missing": "THIẾU DỮ LIỆU IN — KIỂM TRA XEM TRƯỚC",
     "weigh_and_print": "CÂN & IN TEM ERRO [F9]",
     "tolerance_action": "SAI DUNG SAI — BẤM XEM LỖI [F9]",

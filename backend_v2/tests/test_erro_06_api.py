@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from types import SimpleNamespace
 from xml.etree import ElementTree
 
 import pytest
@@ -14,6 +15,7 @@ from src.core.models import Customer, Product, ProductInternalFactoryPartNumber
 from src.features.auth.service import seed_default_users
 from src.features.carton import service as carton_service
 from src.features.job_order import service as job_order_service
+from src.features.print import bartender_com
 from src.features.product import service as product_service
 
 
@@ -199,3 +201,113 @@ def test_admin_sets_weight_limits_before_station_can_allocate_a_carton(client, d
     assert client.post("/api/v1/cartons/weigh-pack", json={**payload, "po_number": ""}).status_code == 400
     assert client.post("/api/v1/cartons/weigh-pack", json={**payload, "weight": 4.8}).status_code == 400
     assert pack(client, product_id)["carton_sn"] == "H6BK0001"
+
+
+@pytest.mark.parametrize("path", ["weigh-pack", "admin-create"])
+@pytest.mark.parametrize("qty", [0, None])
+def test_missing_erro_06_label_fields_do_not_consume_a_carton_sn(client, db_factory, path, qty):
+    with db_factory() as db:
+        product = db.get(Product, 1)
+        product.mfr_pn = "  "
+        product.packed_qty = qty
+        db.commit()
+
+    token = client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    request = {
+        "product_id": 1, "weight": 5, "job_order": "JO-1", "po_number": "PO-123",
+        "sequence": 1, "reason": "Test",
+    }
+    response = client.post(f"/api/v1/cartons/{path}", json=request, headers=auth)
+    assert response.status_code == 400, response.text
+    assert "Supplier P/N" in response.json()["error"]
+    assert "QTY" in response.json()["error"]
+    assert client.get("/api/v1/products/1/next-sn").json()["next_sn"] == "K6BK0001"
+    assert client.get("/api/v1/cartons", params={"product_id": 1}, headers=auth).json()["total"] == 0
+
+
+@pytest.mark.parametrize("path", ["weigh-pack", "admin-create"])
+@pytest.mark.parametrize("inverted_limits", [True, False])
+def test_invalid_erro_06_weight_does_not_consume_a_carton_sn(client, db_factory, path, inverted_limits):
+    if inverted_limits:
+        with db_factory() as db:
+            product = db.get(Product, 1)
+            product.min_weight, product.max_weight = 6, 4
+            db.commit()
+
+    token = client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    request = {
+        "product_id": 1, "weight": 5 if inverted_limits else "NaN", "job_order": "JO-1",
+        "po_number": "PO-123", "sequence": 1, "reason": "Test",
+    }
+    response = client.post(f"/api/v1/cartons/{path}", json=request, headers=auth)
+    assert response.status_code == 400, response.text
+    expected = "cấu hình khoảng dung sai" if inverted_limits else "Trọng lượng"
+    assert expected in response.json()["error"]
+    assert client.get("/api/v1/products/1/next-sn").json()["next_sn"] == "K6BK0001"
+    assert client.get("/api/v1/cartons", params={"product_id": 1}, headers=auth).json()["total"] == 0
+
+
+def test_erro_06_reprint_uses_saved_label_after_product_changes(client):
+    token = client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    create = client.post("/api/v1/cartons/weigh-pack", json={
+        "product_id": 1, "weight": 5, "job_order": "JO-1", "po_number": "  PO&A<42  ",
+    })
+    assert create.status_code == 200, create.text
+    original = create.json()
+    assert original["po_number"] == "PO&A<42"
+    assert fields(original) == {
+        "UPC": "852582006785", "SKU": "2M21-00508-0001H", "CartonID": "K6BK0001",
+        "SupplierPN": "NYS5998", "PO": "PO&A<42", "Date": "261119", "QTY": "1000",
+        "Rev": "B", "SKUDescription": "CAT5E CABLE",
+    }
+
+    updated = client.put("/api/v1/products/1", json={"packed_qty": 800, "revision": "C"}, headers=auth)
+    assert updated.status_code == 200, updated.text
+    PrintClock.current = datetime(2026, 11, 20, 10)
+    reprint = client.post(
+        f"/api/v1/print/carton/{original['id']}/reprint", params={"printer_name": "QA Printer"}, headers=auth,
+    )
+    assert reprint.status_code == 200, reprint.text
+    assert fields(reprint.json()) == fields(original)
+    assert ElementTree.fromstring(reprint.json()["btxml"]).findtext(".//Printer") == "QA Printer"
+
+
+def test_backend_bar_tender_reads_current_and_legacy_erro_06_quantities(client, monkeypatch, tmp_path):
+    original = pack(client, 1)
+    template = tmp_path / "erro_06.btw"
+    template.touch()
+    xml = ElementTree.fromstring(original["btxml"])
+    xml.find(".//Format").text = str(template)
+    qty = xml.find(".//NamedSubString[@Name='QTY']")
+    printed = []
+    values = {}
+    document = SimpleNamespace(
+        PrintSetup=SimpleNamespace(Printer=""),
+        SetNamedSubStringValue=values.__setitem__,
+        PrintOut=lambda *_: printed.append(values.copy()),
+        Close=lambda *_: None,
+    )
+    engine = bartender_com.bt_com_app
+    monkeypatch.setattr(bartender_com, "HAS_WINDOWS_DEPS", True)
+    monkeypatch.setattr(
+        bartender_com, "pythoncom", SimpleNamespace(CoInitialize=lambda: None, CoUninitialize=lambda: None),
+        raising=False,
+    )
+    monkeypatch.setattr(engine, "is_initialized", True)
+    monkeypatch.setattr(engine, "bt_app", SimpleNamespace(Formats=SimpleNamespace(Open=lambda *_: document)))
+
+    qty.set("Name", "Qty")
+    assert engine.print_xml(ElementTree.tostring(xml, encoding="unicode"), printer_name_override="QA Printer")["success"]
+    canonical = ElementTree.SubElement(xml.find(".//Print"), "NamedSubString", {"Name": "QTY"})
+    ElementTree.SubElement(canonical, "Value").text = "250"
+    assert engine.print_xml(ElementTree.tostring(xml, encoding="unicode"), printer_name_override="QA Printer")["success"]
+    assert printed == [fields(original), {**fields(original), "QTY": "250"}]
+
+    xml.find(".//NamedSubString[@Name='CartonID']/Value").text = " "
+    failed = engine.print_xml(ElementTree.tostring(xml, encoding="unicode"), printer_name_override="QA Printer")
+    assert failed["success"] is False
+    assert "CartonID" in failed["message"]
+    assert len(printed) == 2

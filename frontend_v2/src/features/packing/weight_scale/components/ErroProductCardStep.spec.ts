@@ -141,6 +141,32 @@ describe('ErroProductCardStep', () => {
     expect(wrapper.emitted('confirm')?.[0]).toEqual([{ po: 'PO-TEST-1', lot: 'LOT-TEST-1' }]);
   });
 
+  it('requires a PO Number to confirm an Erro 06 Job Order by form submit or Enter', async () => {
+    const wrapper = mount(ErroProductCardStep, {
+      props: {
+        jobOrder: sampleResolution.job_order,
+        resolution: { ...sampleResolution, product: { ...sampleResolution.product, template_type: 'erro_06' } },
+        initialLot: 'LOT-888',
+      },
+      attachTo: document.body,
+    });
+    try {
+      const po = wrapper.get('input#batch-po');
+      await wrapper.get('form').trigger('submit');
+      expect(wrapper.emitted('confirm')).toBeUndefined();
+      expect(po.attributes('required')).toBeDefined();
+      expect(document.activeElement).toBe(po.element);
+      await po.setValue('   ');
+      await po.trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('confirm')).toBeUndefined();
+      await po.setValue('  PO-999  ');
+      await po.trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('confirm')).toEqual([[{ po: 'PO-999', lot: 'LOT-888' }]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('emits changeJobOrder when back button is clicked', async () => {
     const wrapper = mount(ErroProductCardStep, {
       props: {

@@ -10,7 +10,7 @@ export interface UseJobOrderWorkflowOptions {
   system: any;
   currentProduct: Ref<Product | null>;
   focusScan: () => void;
-  checkTemplateExists: () => Promise<void>;
+  checkTemplateExists: () => Promise<unknown>;
   startPolling: (intervalMs?: number) => void;
   stopPolling: () => void;
   playScanAlert: () => void;

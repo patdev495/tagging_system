@@ -1,4 +1,5 @@
 from datetime import datetime
+from math import isfinite
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -28,11 +29,36 @@ def _get_product_for_weigh_pack(db: Session, product_id: int) -> models.Product 
     )
 
 
-def _validate_erro_06_print_inputs(product: models.Product, po_number: str | None) -> None:
-    if product.min_weight is None or product.max_weight is None or not 0 <= product.min_weight <= product.max_weight:
+def _validate_erro_06_print_inputs(product: models.Product, po_number: str | None, weight: float) -> str:
+    min_weight, max_weight = product.min_weight, product.max_weight
+    if (
+        min_weight is None or max_weight is None
+        or not (isfinite(min_weight) and isfinite(max_weight) and 0 <= min_weight <= max_weight)
+    ):
         raise HTTPException(status_code=400, detail="Cần cấu hình khoảng dung sai cân hợp lệ cho mã hàng Erro 06 trong Admin.")
-    if not (po_number or "").strip():
+    if not isfinite(weight):
+        raise HTTPException(status_code=400, detail="Trọng lượng Carton Erro 06 phải là số hữu hạn.")
+
+    po = (po_number or "").strip()
+    if not po:
         raise HTTPException(status_code=400, detail="PO Number is required for Erro 06 cartons.")
+
+    required_fields = {
+        "UPC": product.upc,
+        "SKU": product.item_name,
+        "Supplier P/N": product.mfr_pn,
+        "Revision": product.revision,
+        "SKU Description": product.product_desc,
+    }
+    invalid = [label for label, value in required_fields.items() if not (value or "").strip()]
+    if product.packed_qty is None or product.packed_qty <= 0:
+        invalid.append("QTY")
+    if invalid:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cần cấu hình dữ liệu tem Erro 06 hợp lệ trong Admin: {', '.join(invalid)}.",
+        )
+    return po
 
 
 def _plan_admin_erro_carton_sn(
@@ -98,15 +124,16 @@ def create_admin_erro_carton(carton_in: schemas.AdminCartonCreate, admin_usernam
         raise HTTPException(status_code=400, detail="Tạo Carton Admin chỉ áp dụng cho khách hàng Erro.")
     if not carton_in.reason.strip():
         raise HTTPException(status_code=400, detail="Lý do tạo Carton Admin là bắt buộc.")
+    po_number = carton_in.po_number
+    if product.template_type == "erro_06":
+        po_number = _validate_erro_06_print_inputs(product, po_number, carton_in.weight)
+
     if product.min_weight is not None and carton_in.weight < product.min_weight:
         raise HTTPException(status_code=400, detail=f"Weight {carton_in.weight}kg is below minimum tolerance {product.min_weight}kg.")
     if product.max_weight is not None and carton_in.weight > product.max_weight:
         raise HTTPException(status_code=400, detail=f"Weight {carton_in.weight}kg is above maximum tolerance {product.max_weight}kg.")
     if product.template_type == "erro_04" and not (carton_in.po_number and carton_in.po_number.strip()):
         raise HTTPException(status_code=400, detail="PO Number is required for Erro 04 cartons.")
-    if product.template_type == "erro_06":
-        _validate_erro_06_print_inputs(product, carton_in.po_number)
-
     allocated_at = datetime.now()
     plan, date_code = _plan_admin_erro_carton_sn(db, product, carton_in.sequence, allocated_at)
     duplicate_filters = [models.Carton.carton_sn == plan.carton_sn, models.Carton.is_reprint == 0]
@@ -119,7 +146,7 @@ def create_admin_erro_carton(carton_in: schemas.AdminCartonCreate, admin_usernam
         carton = models.Carton(
             product_id=product.id, carton_sn=plan.carton_sn, packed_by=admin_username,
             status="FAILED", job_order=carton_in.job_order, carton_origin=carton_in.carton_origin,
-            station_id="ADMIN", weight=carton_in.weight, po_number=carton_in.po_number,
+            station_id="ADMIN", weight=carton_in.weight, po_number=po_number,
             created_at=allocated_at,
             lot_number=_lot_number_for(allocated_at),
             date_code=date_code, admin_creation_reason=carton_in.reason.strip(), is_reprint=0,
@@ -365,6 +392,10 @@ def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
             detail=f"Khách hàng {customer_code} không cho phép chỉnh sửa số thứ tự thùng thủ công (Manual sequence override is prohibited for {customer_code})."
         )
 
+    po_number = weigh_in.po_number
+    if product.template_type == "erro_06":
+        po_number = _validate_erro_06_print_inputs(product, po_number, weigh_in.weight)
+
     # Weight tolerance checks
     if product.min_weight is not None and weigh_in.weight < product.min_weight:
         raise HTTPException(
@@ -413,7 +444,6 @@ def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
         date_code = plan.date_code
     elif product.template_type == "erro_06":
         from src.features.carton.erro_06_sn_allocator import plan_erro_06_carton_sn
-        _validate_erro_06_print_inputs(product, weigh_in.po_number)
         plan = plan_erro_06_carton_sn(db, product, allocated_at, lock=True)
         date_code = plan.date_code
     elif product.template_type == "erro_01":
@@ -450,7 +480,7 @@ def weigh_pack_carton(weigh_in: schemas.CartonWeighPackCreate, db: Session):
             station_id=weigh_in.station_id,
             weight=weigh_in.weight,
             created_at=allocated_at,
-            po_number=weigh_in.po_number,
+            po_number=po_number,
             lot_number=_lot_number_for(allocated_at),
             date_code=date_code,
             is_reprint=0,

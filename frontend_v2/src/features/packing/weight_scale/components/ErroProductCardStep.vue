@@ -112,9 +112,15 @@
                       v-model="formPo"
                       type="text"
                       :required="isPoRequired"
+                      :aria-invalid="showPoError || undefined"
+                      :aria-describedby="showPoError ? 'batch-po-error' : undefined"
                       :placeholder="isPoRequired ? t('erro.po_required_placeholder') : t('erro.po_optional_placeholder')"
+                      @invalid="poAttempted = true"
                       class="w-full px-3 py-1.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm font-mono"
                     />
+                    <p v-if="showPoError" id="batch-po-error" class="mt-1 text-xs text-rose-700">
+                      {{ t('erro.po_required_placeholder') }}
+                    </p>
                   </div>
 
                   <div>
@@ -177,6 +183,7 @@ const emit = defineEmits<{
 const poInputRef = ref<HTMLInputElement | null>(null);
 const formPo = ref(props.initialPo || '');
 const formLot = ref(props.initialLot || '');
+const poAttempted = ref(false);
 
 const automaticLot = () => {
   const now = new Date();
@@ -185,13 +192,15 @@ const automaticLot = () => {
 
 const templateType = computed(() => props.resolution?.product.template_type);
 
-const isPoRequired = computed(() => {
-  return templateType.value === 'erro_01' || templateType.value === 'erro_04';
-});
+const isPoRequired = computed(() =>
+  templateType.value === 'erro_01' || templateType.value === 'erro_04' || templateType.value === 'erro_06',
+);
+const showPoError = computed(() => poAttempted.value && templateType.value === 'erro_06' && !formPo.value.trim());
 
 const initDefaults = () => {
   if (!props.resolution) return;
   formPo.value = props.initialPo || '';
+  poAttempted.value = false;
 
   formLot.value = props.initialLot || automaticLot();
 };
@@ -199,12 +208,14 @@ const initDefaults = () => {
 watch(() => props.resolution, initDefaults, { immediate: true });
 
 const handleSubmit = () => {
-  if (isPoRequired.value && !formPo.value.trim()) {
+  const po = formPo.value.trim();
+  if (isPoRequired.value && !po) {
+    poAttempted.value = true;
     poInputRef.value?.focus();
     return;
   }
   emit('confirm', {
-    po: formPo.value.trim(),
+    po,
     lot: formLot.value.trim(),
   });
 };

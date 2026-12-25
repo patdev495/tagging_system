@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { useWeighAndPrint } from '../composables/useWeighAndPrint';
 import packingApi from '../../api';
 import printApi from '../../../print/api';
@@ -147,6 +148,36 @@ describe('useWeighAndPrint Composable (Strict Monotonic - ADR 0006)', () => {
     expect(lastPackedCarton.value?.carton_sn).toBe('VHK00102372608000001');
     expect(sessionPackedCount.value).toBe(1);
     expect(notify).toHaveBeenCalledWith(expect.stringContaining('Đã in thành công'), 'success');
+  });
+
+  it('shows an Erro 06 validation rejection from the backend before asking Print Agent to print', async () => {
+    const message = 'Cần cấu hình dữ liệu tem Erro 06 hợp lệ trong Admin: Revision.';
+    const config = { headers: new AxiosHeaders() };
+    vi.mocked(packingApi.weighPackCarton).mockRejectedValueOnce(new AxiosError(
+      'Bad Request', 'ERR_BAD_REQUEST', config, undefined, {
+        data: { error: message, code: 'VALIDATION_ERROR' },
+        status: 400, statusText: 'Bad Request', headers: new AxiosHeaders(), config,
+      },
+    ));
+    const { triggerWeighAndPrint } = useWeighAndPrint({
+      selectedProduct: ref({
+        id: 6, customer_id: 2, item_name: '2M21-00508-0002H', template_type: 'erro_06',
+        packed_qty: 190, allow_partial: 0, min_weight: 4.9, max_weight: 5.1,
+        upc: '852582006785', mfr_pn: 'NYS5998', revision: 'B', product_desc: 'CAT5E CABLE',
+      }),
+      activePO: ref('PO-123'),
+      activeLot,
+      isAgentOnline,
+      scaleReading: ref({ ...scaleReading.value, weight: 5, is_stable: true }),
+      scaleStatus,
+      advanceSequence,
+      notify,
+    });
+
+    await triggerWeighAndPrint();
+
+    expect(notify).toHaveBeenCalledWith(message, 'error');
+    expect(printApi.agentPrint).not.toHaveBeenCalled();
   });
 
   it('sends undefined po_number and lot_number for erro_02 products even if activePO has value', async () => {

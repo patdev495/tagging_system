@@ -198,6 +198,8 @@
     "check_again": "Check Again",
     "sending_print": "SENDING PRINT COMMAND...",
     "template_missing_action": "TEMPLATE FILE {filename} MISSING — CHECK AGAIN",
+    "checking_print_template": "CHECKING TEMPLATE FILE...",
+    "print_template_unverified": "Could not check template file {filename}. Check Print Agent and try again.",
     "label_data_missing": "LABEL DATA MISSING — CHECK PREVIEW",
     "weigh_and_print": "WEIGH & PRINT ERRO [F9]",
     "tolerance_action": "OUT OF TOLERANCE — VIEW ERROR [F9]",

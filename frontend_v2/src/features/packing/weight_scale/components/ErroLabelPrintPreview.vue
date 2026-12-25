@@ -65,6 +65,7 @@
 import { computed, defineComponent, h, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Product } from '../../../../types/api';
+import { erro06LabelErrors } from '../erro06Label';
 
 const { t } = useI18n();
 
@@ -132,6 +133,9 @@ const errors = computed(() => {
   if (!props.product) return [];
   const missing: string[] = [];
   const product = props.product;
+  if (product.template_type === 'erro_06') {
+    return erro06LabelErrors(product, props.po, t('erro.erro_06_weight_limits'));
+  }
   const need = (value: string | undefined, label: string) => {
     if (!value?.trim()) missing.push(label);
   };
@@ -141,14 +145,8 @@ const errors = computed(() => {
     need(product.product_desc, 'Product Name'); need(product.mfr_pn, 'P/N'); need(product.asin, 'ASIN'); need(product.upc, 'Unit UPC');
   } else if (product.template_type === 'erro_03') {
     need(product.customer_project, 'Customer Project'); need(product.production_stage, 'Production Stage'); need(product.luxshare_part_number, 'Luxshare Part No.'); need(product.product_desc, 'Part Description');
-  } else if (product.template_type === 'erro_04' || product.template_type === 'erro_06') {
+  } else if (product.template_type === 'erro_04') {
     need(product.upc, 'UPC'); need(props.po, 'PO Number'); need(product.revision, 'Revision'); need(product.product_desc, 'SKU Description');
-    if (product.template_type === 'erro_06') {
-      need(product.mfr_pn, 'Supplier P/N');
-      if (product.min_weight == null || product.max_weight == null || product.min_weight > product.max_weight) {
-        missing.push(t('erro.erro_06_weight_limits'));
-      }
-    }
   } else if (product.template_type === 'erro_05') {
     need(product.item_name, 'Item'); need(product.product_desc, 'Description');
   }

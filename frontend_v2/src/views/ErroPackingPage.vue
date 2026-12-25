@@ -125,19 +125,19 @@
 
             <!-- Giant Primary Print Action Button -->
             <button
-              @click="triggerWeighAndPrint"
-              :disabled="isPrinting || !selectedProduct || labelPreviewErrors.length > 0 || (settings.printMode !== 'centralized' && templateMissing)"
+              @click="startWeighAndPrint"
+              :disabled="isPrinting || checkingPrintTemplate || !selectedProduct || blockingLabelErrors || localTemplateMissing"
               :class="[
                 'w-full py-3 md:py-3.5 rounded-xl font-black text-base md:text-lg transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shrink-0',
-                (settings.printMode !== 'centralized' && templateMissing)
+                localTemplateMissing
                   ? 'bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white shadow-amber-600/20'
                 : (toleranceResult.canPrint && labelPreviewErrors.length === 0 && (selectedProduct?.template_type === 'erro_02' || selectedProduct?.template_type === 'erro_03' || selectedProduct?.template_type === 'erro_05' || activePO?.trim())
                     ? 'bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white shadow-emerald-600/30'
                     : 'bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white shadow-rose-600/20')
               ]"
             >
-              <i v-if="isPrinting" class="fas fa-spinner fa-spin text-lg"></i>
-              <i v-else-if="settings.printMode !== 'centralized' && templateMissing" class="fas fa-file-circle-exclamation text-lg"></i>
+              <i v-if="isPrinting || checkingPrintTemplate" class="fas fa-spinner fa-spin text-lg"></i>
+              <i v-else-if="localTemplateMissing" class="fas fa-file-circle-exclamation text-lg"></i>
               <i v-else-if="toleranceResult.canPrint" class="fas fa-print text-lg"></i>
               <i v-else class="fas fa-triangle-exclamation text-lg"></i>
               <span>{{ printActionText }}</span>
@@ -239,10 +239,13 @@ const automaticLot = () => {
 const activeLot = ref<string>(automaticLot());
 const labelPreviewErrors = ref<string[]>([]);
 const previewTime = ref(new Date());
+const checkingPrintTemplate = ref(false);
+let stationActive = true;
 
 const printActionText = computed(() => {
   if (isPrinting.value) return t('erro.sending_print');
-  if (settings.printMode !== 'centralized' && templateMissing.value) {
+  if (checkingPrintTemplate.value) return t('erro.checking_print_template');
+  if (localTemplateMissing.value) {
     return t('erro.template_missing_action', { filename: templateFilename.value });
   }
   if (labelPreviewErrors.value.length) return t('erro.label_data_missing');
@@ -335,7 +338,38 @@ const handleOpenTemplate = () => {
   openProductTemplate(selectedProduct.value);
 };
 
-watch([selectedProduct, isAgentOnline], () => {
+const localTemplateMissing = computed(() => settings.printMode !== 'centralized' && templateMissing.value);
+const blockingLabelErrors = computed(() => labelPreviewErrors.value.length > 0
+  && (selectedProduct.value?.template_type !== 'erro_06' || Boolean(activePO.value.trim())));
+
+const startWeighAndPrint = async () => {
+  if (isPrinting.value || checkingPrintTemplate.value) return;
+  const product = selectedProduct.value;
+  if (product?.template_type === 'erro_06' && settings.printMode === 'local') {
+    if (!activePO.value.trim()) return triggerWeighAndPrint();
+    if (localTemplateMissing.value) {
+      system.showNotification(t('erro.template_missing_action', { filename: templateFilename.value }), 'warning');
+      return;
+    }
+
+    const jobOrder = activeJobOrder.value;
+    const { agentUrl, localTemplateDir } = settings;
+    checkingPrintTemplate.value = true;
+    const exists = await checkTemplateExists().finally(() => { checkingPrintTemplate.value = false; });
+    if (
+      !stationActive || product !== selectedProduct.value || jobOrder !== activeJobOrder.value
+      || settings.printMode !== 'local' || agentUrl !== settings.agentUrl || localTemplateDir !== settings.localTemplateDir
+    ) return;
+    if (!exists) {
+      const key = localTemplateMissing.value ? 'erro.template_missing_action' : 'erro.print_template_unverified';
+      system.showNotification(t(key, { filename: templateFilename.value }), 'warning');
+      return;
+    }
+  }
+  return triggerWeighAndPrint();
+};
+
+watch([selectedProduct, isAgentOnline, () => settings.printMode, () => settings.agentUrl, () => settings.localTemplateDir], () => {
   if (isAgentOnline.value) {
     checkTemplateExists();
   }
@@ -451,7 +485,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
   if (event.key === 'F9' || event.code === 'F9' || event.keyCode === 120) {
     event.preventDefault();
-    triggerWeighAndPrint();
+    startWeighAndPrint();
   }
 };
 
@@ -463,6 +497,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stationActive = false;
   stopPolling();
   window.removeEventListener('keydown', handleKeyDown, true);
 });
